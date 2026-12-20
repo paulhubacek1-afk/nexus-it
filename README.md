@@ -32,9 +32,13 @@ Was jetzt im Spiel steckt:
   **Garagen-Renovierung** (1.200 €, Level 2, Ruf 30): helleres Licht, gestrichene Wände, zweite Werkbank, Firmenlogo.
   Danach der **Anbau** (2.500 €, Level 3, Ruf 35) und der erste Server.
 - **Hauptmenü, Pause, Einstellungen** (Lautstärke, Maus-Empfindlichkeit), **Speichern/Laden** in 3 Slots plus Autosave.
+- **Startsequenz und Animationen**: Studio-Logo-Video, „NEXUS OS“-Boot mit Glitch-Logo, animierter Titel,
+  Röhrenmonitor-Terminal, einfliegendes HUD, Tageskarte, Garagentor, Funken und Staub, Notbeleuchtung.
 - Komplett **offline** spielbar. Keine Konten, keine kostenpflichtigen Dienste.
 
 ![Renovierte Garage](docs/img/garage-renoviert.png)
+
+![Startsequenz: NEXUS OS bootet](docs/img/intro-nexus.png)
 
 ## Steuerung
 

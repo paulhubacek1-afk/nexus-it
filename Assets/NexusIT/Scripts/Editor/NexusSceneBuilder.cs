@@ -10,6 +10,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
+using UnityEngine.Video;
 
 namespace NexusIT.EditorTools
 {
@@ -73,6 +74,7 @@ namespace NexusIT.EditorTools
             BuildProps(garage);
             BuildLights(garage);
             var grid = BuildAnnex();
+            Fx.CreateDust(garage, new Vector3(0f, 1.5f, 0.5f), new Vector3(5.4f, 2.6f, 6.5f), ParticleMat(false), new Color(1f, 0.92f, 0.75f, 0.45f));
 
             var spawn = new GameObject("PlayerSpawn").transform;
             spawn.SetPositionAndRotation(new Vector3(0.2f, 0.02f, -0.6f), Quaternion.Euler(0, 105f, 0));
@@ -337,6 +339,25 @@ namespace NexusIT.EditorTools
             for (int i = 0; i < 8; i++)
                 Prim.Box(door, "Rib", new Vector3(0, 0.2f + i * 0.32f, 4.07f), new Vector3(5.4f, 0.03f, 0.03f), M("MetalDark", Palette.MetalDark, 0.4f), false);
             Prim.Box(door, "Handle", new Vector3(0, 0.35f, 4.06f), new Vector3(0.4f, 0.05f, 0.05f), trim, false);
+            // What you see when the door rolls up: driveway, a hedge and a bright sky wall.
+            var outside = new GameObject("Outside").transform;
+            outside.SetParent(garage, false);
+            Prim.Box(outside, "Driveway", new Vector3(0, -0.06f, 7.5f), new Vector3(9f, 0.1f, 6.6f), M("Asphalt", new Color(0.24f, 0.25f, 0.26f), 0.15f), false);
+            Prim.Box(outside, "Kerb", new Vector3(0, 0.03f, 9.6f), new Vector3(9f, 0.12f, 0.25f), M("Kerb", new Color(0.6f, 0.6f, 0.58f), 0.2f), false);
+            Prim.Box(outside, "Hedge", new Vector3(0, 0.4f, 10.4f), new Vector3(9f, 0.8f, 0.8f), M("Hedge", new Color(0.22f, 0.36f, 0.2f), 0.1f), false);
+            var sky = Prim.Box(outside, "Sky", new Vector3(0, 3f, 12f), new Vector3(30f, 8f, 0.1f), M("Sky", Palette.Daylight * 0.8f, 0.0f, Palette.Daylight * 0.75f), false);
+            sky.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            var outLight = new GameObject("Door Daylight").AddComponent<Light>();
+            outLight.transform.SetParent(outside, false);
+            outLight.transform.SetPositionAndRotation(new Vector3(0, 2.2f, 6.2f), Quaternion.Euler(28f, 180f, 0));
+            outLight.type = LightType.Spot;
+            outLight.spotAngle = 80f;
+            outLight.range = 10f;
+            outLight.color = Palette.Daylight;
+            outLight.intensity = 4f;
+            outLight.shadows = LightShadows.None;
+            var gd = door.gameObject.AddComponent<GarageDoor>();
+            gd.outsideLight = outLight;
             Sign(garage, "KUNDENEINGANG", new Vector3(0, 2.35f, 4.0f), Quaternion.identity, 0.9f, Palette.TextDim);
         }
 
@@ -549,6 +570,48 @@ namespace NexusIT.EditorTools
 
         // ------------------------------------------------------------------ annex (garage level 3)
 
+        /// <summary>URP unlit particle material with a soft round sprite; additive for sparks, alpha-blended for dust.</summary>
+        static Material ParticleMat(bool additive)
+        {
+            string texPath = Root + "/Textures/SoftDot.png";
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            if (tex == null)
+            {
+                Directory.CreateDirectory(Root + "/Textures");
+                var t = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+                for (int y = 0; y < 64; y++)
+                for (int x = 0; x < 64; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(32, 32)) / 32f;
+                    float a = Mathf.Clamp01(1f - d);
+                    t.SetPixel(x, y, new Color(1, 1, 1, a * a));
+                }
+                File.WriteAllBytes(texPath, t.EncodeToPNG());
+                Object.DestroyImmediate(t);
+                AssetDatabase.ImportAsset(texPath);
+                tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            }
+            string path = MatDir + (additive ? "/NX_ParticleAdd.mat" : "/NX_ParticleSoft.mat");
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.SetTexture("_BaseMap", tex);
+            m.SetColor("_BaseColor", Color.white);
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", additive ? 2f : 0f);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
         static Material GhostMaterial()
         {
             string path = MatDir + "/NX_Ghost.mat";
@@ -609,7 +672,8 @@ namespace NexusIT.EditorTools
             }
             Sign(t, "BÜRO & SERVER", new Vector3(1.0f, 2.5f, -3.99f), Quaternion.Euler(0, 180, 0), 0.7f, Palette.Accent);
 
-            // Lights: two LED panels
+            // Lights: two LED panels (dimmed by AnnexPower when the breaker trips)
+            var annexLights = new List<Light>();
             foreach (var z in new[] { z0 - 1.3f, z0 - 3.7f })
             {
                 var panel = Prim.Box(t, "Panel", new Vector3(0, 2.96f, z), new Vector3(1.2f, 0.04f, 0.6f), M("LedPanel", Palette.Led, 0.6f, Palette.Led * 3f), false);
@@ -622,7 +686,21 @@ namespace NexusIT.EditorTools
                 l.range = 7f;
                 l.intensity = 2.2f;
                 l.shadows = z > z0 - 2f ? LightShadows.Soft : LightShadows.None;
+                annexLights.Add(l);
             }
+            // Red warning beacon above the door, only lit while the breaker is tripped
+            Prim.Cylinder(t, "Beacon", new Vector3(-1.2f, 2.85f, z0 - 0.08f), new Vector3(0.08f, 0.05f, 0.08f), M("BeaconRed", new Color(0.7f, 0.1f, 0.08f), 0.6f, new Color(0.6f, 0.05f, 0.03f)), false);
+            var warn = new GameObject("Warning Light").AddComponent<Light>();
+            warn.transform.SetParent(t, false);
+            warn.transform.localPosition = new Vector3(-1.2f, 2.6f, z0 - 0.5f);
+            warn.type = LightType.Point;
+            warn.color = new Color(1f, 0.15f, 0.1f);
+            warn.range = 8f;
+            warn.intensity = 0f;
+            warn.shadows = LightShadows.None;
+            var power = annex.AddComponent<AnnexPower>();
+            power.mainLights = annexLights.ToArray();
+            power.warningLight = warn;
 
             // Fiber router on the left wall, ports facing into the room (+x)
             var router = new GameObject("Fiber Router");
@@ -751,6 +829,10 @@ namespace NexusIT.EditorTools
             build.Configure(head, GhostMaterial(), grid);
             EditorUtility.SetDirty(build);
 
+            var fx = sys.AddComponent<Fx>();
+            fx.Configure(ParticleMat(true), ParticleMat(false));
+            EditorUtility.SetDirty(fx);
+
             var ui = new GameObject("UI");
             var hud = ui.AddComponent<Hud>();
             hud.Configure(interactor);
@@ -758,6 +840,10 @@ namespace NexusIT.EditorTools
             ui.AddComponent<InventoryUI>();
             ui.AddComponent<TerminalUI>();
             ui.AddComponent<MenuUI>();
+
+            var boot = new GameObject("Boot").AddComponent<BootSequence>();
+            boot.Configure(AssetDatabase.LoadAssetAtPath<VideoClip>(Root + "/Video/DesignixIntro.webm"));
+            EditorUtility.SetDirty(boot);
         }
 
         // ------------------------------------------------------------------ helpers

@@ -54,13 +54,17 @@ namespace NexusIT.Game
             Sfx.PlayAt(SfxId.Click, start.transform.position, 0.8f);
         }
 
-        public void Finish(int device, int port)
+        public void Finish(int device, int port, Vector3? at = null)
         {
             if (!HasPending) return;
+            var from = _start != null ? _start.CablePoint : (Vector3?)null;
             var r = GameRoot.Instance.Execute(Command.ConnectCable(PendingDevice, PendingPort, device, port));
             if (r.ok)
             {
                 Sfx.Play(SfxId.Confirm, 0.7f);
+                var spark = new Color(1f, 0.75f, 0.3f);
+                if (at.HasValue) Fx.Sparks(at.Value, spark);
+                if (from.HasValue) Fx.Sparks(from.Value, spark, 8, 0.8f);
                 Cancel();
             }
         }

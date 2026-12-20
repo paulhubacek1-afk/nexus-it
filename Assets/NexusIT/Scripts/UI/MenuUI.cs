@@ -20,6 +20,12 @@ namespace NexusIT.Game
         Button _continueBtn;
         bool _slotsForSave;
         RectTransform _returnTo;
+        TextMeshProUGUI _name, _tag;
+        GlitchText _nameGlitch;
+        RectTransform _buttons;
+        Coroutine _titleIntro;
+        float _nextGlitch;
+        bool _introRunning;
 
         void Awake() => Build();
 
@@ -41,17 +47,18 @@ namespace NexusIT.Game
 
             // ---------------- Title: game name at ~60 % height over the live garage
             _title = Screen(root, "Title", 0.25f);
-            var name = UiKit.Label(_title, "Name", "NEXUS IT", 150, Palette.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
+            var name = _name = UiKit.Label(_title, "Name", "NEXUS IT", 150, Palette.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
             name.rectTransform.Anchor(new Vector2(0.5f, 0.6f), new Vector2(0.5f, 0.6f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1400, 180));
             name.characterSpacing = 18f;
             name.outlineWidth = 0.18f;
             name.outlineColor = Palette.Shadow;
-            var tag = UiKit.Label(_title, "Tagline", "BUILD YOUR OWN TECHNOLOGY EMPIRE", 26, Palette.Text, TextAlignmentOptions.Center, FontStyles.Bold);
+            var tag = _tag = UiKit.Label(_title, "Tagline", "BUILD YOUR OWN TECHNOLOGY EMPIRE", 26, Palette.Text, TextAlignmentOptions.Center, FontStyles.Bold);
             tag.rectTransform.Anchor(new Vector2(0.5f, 0.6f), new Vector2(0.5f, 0.6f), new Vector2(0.5f, 0.5f), new Vector2(0, -104), new Vector2(1200, 40));
             tag.characterSpacing = 14f;
             tag.alpha = 0.8f;
 
-            var buttons = UiKit.Rect(_title, "Buttons");
+            _nameGlitch = GlitchText.Attach(name);
+            var buttons = _buttons = UiKit.Rect(_title, "Buttons");
             buttons.Anchor(new Vector2(0.5f, 0.38f), new Vector2(0.5f, 0.38f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(380, 360));
             UiKit.VList(buttons, 12, 0, TextAnchor.UpperCenter);
             _continueBtn = UiKit.Button(buttons, "Fortsetzen", ContinueLatest, 380, 58, accent: true);
@@ -59,7 +66,7 @@ namespace NexusIT.Game
             UiKit.Button(buttons, "Spielstand laden", () => OpenSlots(false, _title), 380, 58);
             UiKit.Button(buttons, "Einstellungen", () => OpenSettings(_title), 380, 58);
             UiKit.Button(buttons, "Beenden", Quit, 380, 58);
-            _prompt = UiKit.Label(_title, "Version", "Prototyp · Phase 1 · Garage", 16, Palette.TextDim, TextAlignmentOptions.Center);
+            _prompt = UiKit.Label(_title, "Version", "Prototyp · Phase 3 · Anbau & Server", 16, Palette.TextDim, TextAlignmentOptions.Center);
             _prompt.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(800, 30));
 
             // ---------------- New game: company name
@@ -171,6 +178,8 @@ namespace NexusIT.Game
                 case ShellState.Title:
                     _continueBtn.gameObject.SetActive(SaveSystem.AnyExists());
                     Show(_title);
+                    if (_titleIntro != null) StopCoroutine(_titleIntro);
+                    _titleIntro = StartCoroutine(TitleIntro());
                     break;
                 case ShellState.Playing:
                     HideAll();
@@ -199,8 +208,51 @@ namespace NexusIT.Game
             HideAll();
             if (screen == null) return;
             screen.gameObject.SetActive(true);
-            var group = screen.GetComponent<CanvasGroup>() ?? screen.gameObject.AddComponent<CanvasGroup>();
+            if (!screen.TryGetComponent<CanvasGroup>(out var group)) group = screen.gameObject.AddComponent<CanvasGroup>();
             StartCoroutine(Ease.Tween(0.3f, k => { if (group) group.alpha = k; }, Ease.OutCubic));
+        }
+
+        /// <summary>Title entrance: the logo drops in and decodes, the tagline fades up, the buttons rise one after another.</summary>
+        IEnumerator TitleIntro()
+        {
+            _introRunning = true;
+            var buttons = new System.Collections.Generic.List<CanvasGroup>();
+            foreach (Transform child in _buttons)
+            {
+                if (!child.TryGetComponent<CanvasGroup>(out var g)) g = child.gameObject.AddComponent<CanvasGroup>();
+                g.alpha = 0f;
+                buttons.Add(g);
+            }
+            _name.alpha = 0f;
+            _tag.alpha = 0f;
+            _prompt.alpha = 0f;
+            var basePos = new Vector2(0, 0);
+            _buttons.anchoredPosition = basePos + new Vector2(0, -40);
+            while (BootSequence.Running) yield return null;
+
+            _name.alpha = 1f;
+            StartCoroutine(Ease.Tween(0.7f, k => _name.rectTransform.localScale = Vector3.one * Mathf.Lerp(1.25f, 1f, k), Ease.OutCubic));
+            yield return _nameGlitch.Decode(0.7f, i => { if (i % 3 == 0) Sfx.Play(SfxId.Beep, 0.08f, 0.3f); });
+            StartCoroutine(Ease.Tween(0.5f, k => _tag.alpha = 0.8f * k, Ease.OutCubic));
+            StartCoroutine(Ease.Tween(0.6f, k => _buttons.anchoredPosition = basePos + new Vector2(0, -40f * (1f - k)), Ease.OutCubic));
+            for (int i = 0; i < buttons.Count; i++)
+            {
+                var g = buttons[i];
+                StartCoroutine(Ease.Tween(0.35f, k => { if (g) g.alpha = k; }, Ease.OutCubic));
+                yield return new WaitForSecondsRealtime(0.07f);
+            }
+            StartCoroutine(Ease.Tween(0.6f, k => _prompt.alpha = k, Ease.OutCubic));
+            _nextGlitch = Time.unscaledTime + UnityEngine.Random.Range(4f, 7f);
+            _introRunning = false;
+            _titleIntro = null;
+        }
+
+        void Update()
+        {
+            if (_title == null || !_title.gameObject.activeInHierarchy || _introRunning) return;
+            if (Time.unscaledTime < _nextGlitch) return;
+            _nextGlitch = Time.unscaledTime + UnityEngine.Random.Range(5f, 8f);
+            StartCoroutine(_nameGlitch.Burst());
         }
 
         void FadeThen(Action action) => StartCoroutine(FadeRoutine(action));

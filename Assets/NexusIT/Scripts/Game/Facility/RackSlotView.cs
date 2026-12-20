@@ -41,7 +41,7 @@ namespace NexusIT.Game
             o.Add(InteractOption.Make(key, $"{bestDef.name} einbauen", () =>
             {
                 var r = root.Execute(Command.InstallDevice(rackUid, slot, item));
-                if (r.ok) Sfx.PlayAt(SfxId.Clunk, transform.position, 0.8f);
+                if (r.ok) { Sfx.PlayAt(SfxId.Clunk, transform.position, 0.8f); Fx.Sparks(transform.position, new Color(0.4f, 0.85f, 1f), 10, 0.7f); }
             }, hold: 1f));
         }
     }

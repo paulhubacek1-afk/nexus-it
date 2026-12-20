@@ -9,7 +9,9 @@ namespace NexusIT.Game
     {
         public int uid;
         DeviceDef _def;
-        Renderer _led;
+        Renderer _led, _act;
+        bool _active;
+        float _seed;
         readonly List<PortView> _ports = new List<PortView>();
 
         public static DeviceView Create(RackDevice d, DeviceDef def, Transform rack, float slotY)
@@ -40,6 +42,9 @@ namespace NexusIT.Game
                     Prim.Box(transform, "Bay", new Vector3(-0.2f + i * 0.085f, h / 2, z + 0.001f), new Vector3(0.07f, h * 0.6f, 0.004f), Mats.Get(new Color(0.45f, 0.48f, 0.52f), 0.3f), false);
             }
             _led = Prim.Box(transform, "LED", new Vector3(-0.245f, h - 0.04f, z + 0.002f), new Vector3(0.018f, 0.018f, 0.006f), Mats.Get(Palette.TextDim), false).GetComponent<Renderer>();
+
+            _act = Prim.Box(transform, "Activity", new Vector3(-0.22f, h - 0.04f, z + 0.002f), new Vector3(0.012f, 0.012f, 0.006f), Mats.Get(Palette.Shadow), false).GetComponent<Renderer>();
+            _seed = uid * 1.37f;
 
             float y = server ? h / 2 : h / 2;
             for (int p = 0; p < _def.ports; p++)
@@ -85,6 +90,20 @@ namespace NexusIT.Game
             if (d == null || _led == null) return;
             Color c = sim.State.facility.breakerTripped ? Palette.Shadow : d.online ? Palette.Money : Palette.Warning;
             _led.sharedMaterial = Mats.Get(c, c * 2.5f, 0.5f);
+            _active = d.online && !sim.State.facility.breakerTripped;
+            if (!_active && _act != null) _act.sharedMaterial = Mats.Get(Palette.Shadow);
+        }
+
+        bool _lit;
+        void Update()
+        {
+            if (!_active || _act == null) return;
+            // Network activity: irregular flicker, busier on servers.
+            bool on = Mathf.PerlinNoise(Time.time * 9f, _seed) > 0.48f;
+            if (on == _lit) return;
+            _lit = on;
+            var c = new Color(0.35f, 0.85f, 1f);
+            _act.sharedMaterial = on ? Mats.Get(c, c * 3f, 0.5f) : Mats.Get(Palette.Shadow);
         }
 
         public void Detach()

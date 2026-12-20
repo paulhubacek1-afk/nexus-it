@@ -131,6 +131,7 @@ namespace NexusIT.Game
             var r = root.Execute(Command.PlaceFurniture(_defId, _cx, _cz, _rot), quietSuccess: true);
             if (!r.ok) return false;
             Sfx.PlayAt(SfxId.Clunk, _ghost.position, 0.9f);
+            Fx.Puff(_ghost.position, 1.1f, 1.1f);
             root.Notify(r.message, Tone.Good);
             Cancel();
             return true;

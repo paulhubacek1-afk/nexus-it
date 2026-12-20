@@ -85,7 +85,7 @@ namespace NexusIT.Game
                     return;
                 }
                 o.Add(InteractOption.Make(InteractKey.Primary, occupied ? "Port belegt" : $"Kabel hier einstecken ({Money.Format(Balance.CableCostCents)})",
-                    () => cables.Finish(deviceId, port), enabled: !occupied));
+                    () => cables.Finish(deviceId, port, CablePoint), enabled: !occupied));
                 return;
             }
 

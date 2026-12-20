@@ -112,8 +112,17 @@ namespace NexusIT.Game
                 case SimEventType.GarageUpgraded:
                     ApplyGarageLevel((int)e.amount);
                     break;
+                case SimEventType.JobAccepted:
+                    Door()?.Cycle();
+                    break;
+                case SimEventType.JobFinished:
+                    if (e.amount > 0) Door()?.Cycle(1.8f);   // customer picks up
+                    break;
             }
         }
+
+        GarageDoor _door;
+        GarageDoor Door() => _door != null ? _door : (_door = FindAnyObjectByType<GarageDoor>());
 
         ComputerView Spawn(ComputerState st)
         {

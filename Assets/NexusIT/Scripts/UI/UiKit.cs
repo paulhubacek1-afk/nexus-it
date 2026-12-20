@@ -163,6 +163,7 @@ namespace NexusIT.UI
             text.rectTransform.Stretch(6);
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Ellipsis;
+            img.gameObject.AddComponent<ButtonFx>();
             return btn;
         }
 
@@ -196,7 +197,7 @@ namespace NexusIT.UI
 
         public static LayoutElement Size(Component c, float prefW = -1, float prefH = -1, float flexW = -1)
         {
-            var le = c.GetComponent<LayoutElement>() ?? c.gameObject.AddComponent<LayoutElement>();
+            if (!c.TryGetComponent<LayoutElement>(out var le)) le = c.gameObject.AddComponent<LayoutElement>();
             if (prefW >= 0) le.preferredWidth = prefW;
             if (prefH >= 0) { le.preferredHeight = prefH; le.minHeight = prefH; }
             if (flexW >= 0) le.flexibleWidth = flexW;

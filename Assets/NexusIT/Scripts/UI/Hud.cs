@@ -21,6 +21,11 @@ namespace NexusIT.Game
 
         Canvas _canvas;
         CanvasGroup _group;
+        RectTransform _cardL, _cardR, _goalBox;
+        Vector2 _cardLPos, _cardRPos, _goalPos;
+        TextMeshProUGUI _dayCard, _dayCardSub;
+        int _lastDay = -1;
+        bool _wasPlaying;
         TextMeshProUGUI _company, _money, _clock, _rent, _level, _rep, _goal, _prompt, _promptTitle, _promptSub, _carry;
         Image _xpFill, _crosshair, _holdRing, _flash;
         RectTransform _toastRoot, _banner, _floatRoot;
@@ -75,6 +80,7 @@ namespace NexusIT.Game
             // Top-left: company card
             var card = UiKit.Panel(root, "CompanyCard", Palette.PanelBg);
             card.rectTransform.Anchor(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -28), new Vector2(430, 176));
+            _cardL = card.rectTransform; _cardLPos = _cardL.anchoredPosition;
             UiKit.Border(card, Palette.PanelLine);
             _company = UiKit.Label(card.transform, "Company", "", 20, Palette.TextDim, TextAlignmentOptions.TopLeft, FontStyles.Bold | FontStyles.UpperCase);
             _company.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(22, -14), new Vector2(-44, 28));
@@ -89,6 +95,7 @@ namespace NexusIT.Game
 
             // Top-right: level, XP bar, reputation
             var prog = UiKit.Panel(root, "ProgressCard", Palette.PanelBg);
+            _cardR = prog.rectTransform;
             prog.rectTransform.Anchor(new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-28, -28), new Vector2(380, 126));
             UiKit.Border(prog, Palette.PanelLine);
             _level = UiKit.Label(prog.transform, "Level", "", 26, Palette.Accent, TextAlignmentOptions.TopLeft, FontStyles.Bold);
@@ -108,6 +115,7 @@ namespace NexusIT.Game
             // Bottom: goal line
             var goalBg = UiKit.Panel(root, "Goal", Palette.PanelBg);
             goalBg.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 36), new Vector2(1240, 46));
+            _goalBox = goalBg.rectTransform; _goalPos = _goalBox.anchoredPosition;
             _goal = UiKit.Label(goalBg.transform, "GoalText", "", 20, Palette.Text, TextAlignmentOptions.Center);
             _goal.rectTransform.Stretch(6);
 
@@ -163,14 +171,64 @@ namespace NexusIT.Game
             _bannerSub.outlineWidth = 0.2f;
             _bannerSub.outlineColor = Palette.Shadow;
             _banner.localScale = Vector3.zero;
+
+            // New day card (top center)
+            _dayCard = UiKit.Label(root, "DayCard", "", 64, Palette.Text, TextAlignmentOptions.Center, FontStyles.Bold);
+            _dayCard.rectTransform.Anchor(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -120), new Vector2(900, 80));
+            _dayCard.characterSpacing = 24f;
+            _dayCard.outlineWidth = 0.2f;
+            _dayCard.outlineColor = Palette.Shadow;
+            _dayCard.alpha = 0f;
+            _dayCardSub = UiKit.Label(root, "DayCardSub", "", 22, Palette.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
+            _dayCardSub.rectTransform.Anchor(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -196), new Vector2(900, 34));
+            _dayCardSub.characterSpacing = 10f;
+            _dayCardSub.alpha = 0f;
         }
 
-        void OnShell(ShellState s) => _group.alpha = s == ShellState.Playing ? 1f : 0f;
+        /// <summary>HUD panels slide in from the screen edges when play starts.</summary>
+        IEnumerator SlideIn()
+        {
+            if (_cardRPos == Vector2.zero) _cardRPos = _cardR.anchoredPosition;
+            _cardL.anchoredPosition = _cardLPos + new Vector2(-480, 0);
+            _cardR.anchoredPosition = _cardRPos + new Vector2(480, 0);
+            _goalBox.anchoredPosition = _goalPos + new Vector2(0, -120);
+            yield return new WaitForSecondsRealtime(0.25f);
+            StartCoroutine(Ease.Tween(0.55f, k => _cardL.anchoredPosition = _cardLPos + new Vector2(-480 * (1f - k), 0), Ease.OutBack));
+            yield return new WaitForSecondsRealtime(0.08f);
+            StartCoroutine(Ease.Tween(0.55f, k => _cardR.anchoredPosition = _cardRPos + new Vector2(480 * (1f - k), 0), Ease.OutBack));
+            yield return new WaitForSecondsRealtime(0.08f);
+            yield return Ease.Tween(0.5f, k => _goalBox.anchoredPosition = _goalPos + new Vector2(0, -120 * (1f - k)), Ease.OutCubic);
+        }
+
+        /// <summary>"TAG 5" with the weekday, typed in, held, faded out.</summary>
+        IEnumerator DayCard(int day)
+        {
+            string[] names = { "MONTAG", "DIENSTAG", "MITTWOCH", "DONNERSTAG", "FREITAG", "SAMSTAG", "SONNTAG" };
+            _dayCardSub.text = names[(day - 1) % 7];
+            Sfx.Play(SfxId.Whoosh, 0.35f);
+            StartCoroutine(Ease.Tween(0.4f, k => _dayCardSub.alpha = k, Ease.OutCubic));
+            _dayCard.alpha = 1f;
+            yield return Typewriter.Type(_dayCard, $"TAG {day}", 14f, () => Sfx.Play(SfxId.Beep, 0.1f, 0.2f));
+            yield return new WaitForSecondsRealtime(1.8f);
+            yield return Ease.Tween(0.6f, k => { _dayCard.alpha = 1f - k; _dayCardSub.alpha = 1f - k; }, Ease.OutCubic);
+        }
+
+        void OnShell(ShellState s)
+        {
+            bool playing = s == ShellState.Playing;
+            if (playing && !_wasPlaying && !BootSequence.Running && _lastShell == ShellState.Title) StartCoroutine(SlideIn());
+            if (s != ShellState.Paused) _wasPlaying = playing;
+            _lastShell = s;
+            _group.alpha = playing ? 1f : 0f;
+        }
+
+        ShellState _lastShell = ShellState.Title;
 
         void OnSimReplaced()
         {
             var sim = GameRoot.Instance.Sim;
             if (sim == null) return;
+            _lastDay = sim.State.Day;
             _moneyShown = sim.State.company.moneyCents;
             _xpShown = XpFraction(sim.State.company);
             UiKit.Clear(_toastRoot);
@@ -183,6 +241,11 @@ namespace NexusIT.Game
             if (sim == null || root.Shell == ShellState.Title) { _group.alpha = 0f; return; }
             if (root.Shell == ShellState.Playing) _group.alpha = 1f;
             var s = sim.State;
+            if (s.Day != _lastDay)
+            {
+                if (_lastDay > 0 && s.Day == _lastDay + 1 && root.Shell == ShellState.Playing) StartCoroutine(DayCard(s.Day));
+                _lastDay = s.Day;
+            }
             var c = s.company;
 
             _company.text = c.name;

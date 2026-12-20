@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using NexusIT.Core;
 using NexusIT.UI;
@@ -23,6 +24,10 @@ namespace NexusIT.Game
         readonly Dictionary<Tab, Button> _tabButtons = new Dictionary<Tab, Button>();
         Tab _tab = Tab.Jobs;
         bool _open;
+        RectTransform _win;
+        Image _scan, _dim;
+        CanvasGroup _body;
+        Coroutine _crt;
         bool _dirty;
         float _refreshTimer;
 
@@ -53,10 +58,12 @@ namespace NexusIT.Game
             _canvas.transform.SetParent(transform, false);
             var dim = UiKit.Panel(_canvas.transform, "Dim", new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0.7f), rounded: false);
             dim.rectTransform.Stretch();
+            _dim = dim;
 
             var win = UiKit.Panel(_canvas.transform, "Window", new Color(0.06f, 0.075f, 0.09f, 0.98f));
             win.rectTransform.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1380, 860));
             UiKit.Border(win, Palette.PanelLine, 2f);
+            _win = win.rectTransform;
 
             _header = UiKit.Label(win.transform, "Header", "", 22, Palette.Accent, TextAlignmentOptions.Left, FontStyles.Bold);
             _header.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(32, -22), new Vector2(-64, 32));
@@ -77,6 +84,59 @@ namespace NexusIT.Game
             scrollHost.Anchor(new Vector2(0, 0), new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(-64, -190));
             _content = UiKit.ScrollList(scrollHost, "Scroll", 10);
             ((RectTransform)_content.parent.parent).Stretch();
+            _body = scrollHost.gameObject.AddComponent<CanvasGroup>();
+
+            // CRT power line: a bright horizontal beam the window opens out of
+            _scan = UiKit.Panel(_canvas.transform, "CrtLine", new Color(0.85f, 0.97f, 1f, 0f), rounded: false);
+            _scan.rectTransform.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1380, 4));
+            _scan.raycastTarget = false;
+        }
+
+        /// <summary>Old-monitor power on: a beam, then the picture unfolds vertically.</summary>
+        IEnumerator PowerOn()
+        {
+            var c = _scan.color;
+            _win.localScale = new Vector3(1f, 0.003f, 1f);
+            _body.alpha = 0f;
+            _dim.color = new Color(_dim.color.r, _dim.color.g, _dim.color.b, 0f);
+            yield return Ease.Tween(0.09f, k =>
+            {
+                _scan.color = new Color(c.r, c.g, c.b, k);
+                _scan.rectTransform.localScale = new Vector3(Mathf.Lerp(0.05f, 1f, k), 1f, 1f);
+                _dim.color = new Color(_dim.color.r, _dim.color.g, _dim.color.b, 0.7f * k);
+            }, Ease.OutCubic);
+            yield return Ease.Tween(0.2f, k =>
+            {
+                _win.localScale = new Vector3(1f + 0.015f * (1f - k), Mathf.Max(0.003f, k), 1f);
+                _scan.color = new Color(c.r, c.g, c.b, 1f - k);
+            }, Ease.OutCubic);
+            yield return Ease.Tween(0.18f, k => _body.alpha = k, Ease.OutCubic);
+            _crt = null;
+        }
+
+        /// <summary>Power off: collapse to a line, then to a dot. Purely visual; the terminal is already closed.</summary>
+        IEnumerator PowerOff()
+        {
+            var c = _scan.color;
+            yield return Ease.Tween(0.12f, k =>
+            {
+                _win.localScale = new Vector3(1f, Mathf.Max(0.003f, 1f - k), 1f);
+                _scan.color = new Color(c.r, c.g, c.b, k);
+                _dim.color = new Color(_dim.color.r, _dim.color.g, _dim.color.b, 0.7f * (1f - k));
+            }, Ease.OutCubic);
+            _win.localScale = Vector3.zero;
+            yield return Ease.Tween(0.1f, k =>
+            {
+                _scan.rectTransform.localScale = new Vector3(Mathf.Lerp(1f, 0f, k), 1f, 1f);
+                _scan.color = new Color(c.r, c.g, c.b, 1f - k);
+            }, Ease.OutCubic);
+            _canvas.gameObject.SetActive(false);
+            _crt = null;
+        }
+
+        IEnumerator FadeBody()
+        {
+            yield return Ease.Tween(0.16f, k => _body.alpha = k, Ease.OutCubic);
         }
 
         public void Open()
@@ -87,14 +147,23 @@ namespace NexusIT.Game
             root.UiCapturesInput = true;
             NexusInput.SetCursorFree(true);
             _canvas.gameObject.SetActive(true);
+            if (_crt != null) StopCoroutine(_crt);
+            foreach (var g in _canvas.GetComponentsInChildren<GraphicRaycaster>()) g.enabled = true;
+            _scan.rectTransform.localScale = Vector3.one;
             Show(_tab);
+            _crt = StartCoroutine(PowerOn());
+            Sfx.Play(SfxId.Beep, 0.35f, 0.02f);
         }
 
         public void Close()
         {
             if (!_open) return;
             _open = false;
-            _canvas.gameObject.SetActive(false);
+            if (_crt != null) StopCoroutine(_crt);
+            if (isActiveAndEnabled && _canvas.gameObject.activeSelf) _crt = StartCoroutine(PowerOff());
+            else _canvas.gameObject.SetActive(false);
+            // While collapsing, the window must not take clicks.
+            foreach (var g in _canvas.GetComponentsInChildren<GraphicRaycaster>()) g.enabled = false;
             var root = GameRoot.Instance;
             if (root != null)
             {
@@ -122,6 +191,7 @@ namespace NexusIT.Game
             {
                 var scroll = _content.GetComponentInParent<ScrollRect>();
                 if (scroll != null) scroll.verticalNormalizedPosition = 1f;
+                if (_open && _crt == null) StartCoroutine(FadeBody());
             }
             _tab = tab;
             _dirty = false;

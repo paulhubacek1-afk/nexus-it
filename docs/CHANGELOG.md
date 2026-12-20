@@ -1,5 +1,33 @@
 # Changelog
 
+## Intro und Animationen (2026-12-20)
+
+### Neu
+
+- **Startsequenz** beim Programmstart:
+  - Das Designix-Studio-Logo läuft als Video (mit Ton, Lautstärke folgt der Effekt-Einstellung).
+  - Danach bootet „NEXUS OS“: Scanlinien, BIOS-Zeilen mit Piepsern, das Logo entschlüsselt sich aus Zeichenrauschen,
+    Blitz, Schriftzug und getippte Tagline.
+  - Jede Taste, Mausklick oder Gamepad-Taste überspringt den aktuellen Teil.
+- **Titelbildschirm**: Das Logo fällt ein und entschlüsselt sich, die Buttons erscheinen nacheinander.
+  Alle paar Sekunden flackert das Logo kurz digital.
+- **Buttons** wachsen beim Überfahren leicht, zeigen einen Akzentbalken und klicken leise.
+- **Terminal** schaltet sich wie ein alter Röhrenmonitor ein (Lichtstrich, Bild klappt auf) und aus.
+  Beim Tab-Wechsel blendet der Inhalt weich ein.
+- **HUD** fliegt beim Spielstart von den Bildschirmrändern ein. Bei jedem neuen Tag erscheint „TAG N“ mit Wochentag.
+- **Garagentor** fährt hoch, wenn ein Kunde einen PC bringt oder abholt. Draußen sieht man Einfahrt, Hecke und Tageslicht.
+- **Partikel**: Funken beim Einstecken eines Patchkabels und beim Einbau von Geräten, Staubwolke beim Aufstellen von Möbeln,
+  Staubkörner im Licht der Garage.
+- **Server** zeigen eine flackernde Netzwerk-Aktivitäts-LED, solange sie online sind.
+- **Sicherung fliegt**: Das Licht im Anbau flackert und fällt auf Notbeleuchtung, eine rote Warnleuchte pulsiert.
+
+### Getestet
+
+- Im Editor (Play Mode, Screenshots): Video läuft (Frames zählen hoch), BIOS-Intro, Titel-Animation,
+  HUD-Einflug, Terminal-Einschalten, Garagentor, Tageskarte, Notbeleuchtung bei ausgelöster Sicherung, Partikel.
+- 40 Core-Tests (dotnet) und 36 EditMode-Tests in Unity bestanden. Windows-Build erfolgreich.
+- Nicht getestet: Ablauf und Video-Wiedergabe im Windows-Build selbst, echte Tastendrücke zum Überspringen.
+
 ## Phase 3 – Gebäude und Ausbau (2026-12-20)
 
 ### Neu
