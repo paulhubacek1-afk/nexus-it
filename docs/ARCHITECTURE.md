@@ -106,6 +106,21 @@ Assets/NexusIT/Tests/EditMode   NUnit-Tests der Simulation
     Career und DataCenter abgefragt.
 - Szene: `DevDeskScreens` lässt Code scrollen, solange der zugehörige Entwickler arbeitet.
 
+## Konkurrenz und Weltmarkt (Phase 8)
+
+- `Market.cs`: Katalog der Konkurrenten (`RivalDef`, mit Stil und Wachstumsgrenze), Städte (`CityDef`), Auftraggeber.
+- `Simulation.Market.cs` (alles in `MarketMorning`, ab `Balance.MarketUnlockLevel`):
+  - Marktmacht: `PlayerPower` gegen `RivalState.power`; Anteile = Macht / Summe. Konkurrenten wachsen logistisch
+    bis `maxPower` und lösen zufällige Ereignisse aus (Preisschlacht, Produkt, Büro, Datenpanne).
+  - Wirkungen auf andere Systeme: `JobBudgetPercent` (Preisschlacht, in `OfferJob`) und `SoftwareCompetition`
+    (Faktor in `DailySales`).
+  - Ausschreibungen (`TenderState`): offen → am Stichtag `Award` (Punktzahl = Ansehen × (100 / Preis)²) → täglich
+    `DeliverTender` mit `TenderRequirementMet`.
+  - Standorte (`BranchState`), Tochterfirmen (`SubsidiaryState`, auch für gekaufte Konkurrenten).
+- Szene: `WorldMapView` baut die Punktraster-Karte zur Laufzeit aus `EuropeOutline` (ein Mesh, nur Emission)
+  und setzt Stecknadeln bei jedem `SimEventType.WorldMarket`. Lokales +z zeigt in den Raum, daher läuft
+  Osten nach −x.
+
 ## Vorbereitung für Multiplayer (Phase 9)
 
 Die Trennung ist so gebaut, dass NEXUS CONNECT keinen Umbau der Spiellogik braucht:

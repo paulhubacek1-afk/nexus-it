@@ -74,6 +74,7 @@ namespace NexusIT.EditorTools
             BuildProps(garage);
             BuildLights(garage);
             BuildCertificates(garage);
+            BuildWorldMap(garage);
             var grid = BuildAnnex();
             Fx.CreateDust(garage, new Vector3(0f, 1.5f, 0.5f), new Vector3(5.4f, 2.6f, 6.5f), ParticleMat(false), new Color(1f, 0.92f, 0.75f, 0.45f));
 
@@ -453,6 +454,28 @@ namespace NexusIT.EditorTools
                 wall.frames[i] = f;
                 f.SetActive(false);
             }
+        }
+
+        /// <summary>Dot-matrix map of Europe on the back wall above the scrap bin (phase 8). Dots and pins are built at runtime.</summary>
+        static void BuildWorldMap(Transform garage)
+        {
+            var root = new GameObject("World Map");
+            root.transform.SetParent(garage, false);
+            root.transform.localPosition = new Vector3(2.36f, 1.82f, -3.962f);
+            var t = root.transform;
+            Prim.Box(t, "Frame", new Vector3(0, 0.03f, -0.014f), new Vector3(1.3f, 1.14f, 0.03f), M("MapFrame", Palette.MetalDark, 0.4f));
+            Prim.Box(t, "Surface", new Vector3(0, 0.03f, 0.002f), new Vector3(1.24f, 1.08f, 0.004f), M("MapScreenMatte", new Color(0.012f, 0.022f, 0.03f), 0f), false);
+            Prim.Box(t, "Glow", new Vector3(0, -0.515f, 0.006f), new Vector3(1.24f, 0.008f, 0.004f), M("MapGlow", Palette.Accent * 0.5f, 0.4f, Palette.Accent * 1.5f), false);
+            var header = WorldText(t, "Header", "", new Vector3(0, 0.5f, 0.01f), Quaternion.Euler(0, 180, 0), new Vector2(1.18f, 0.12f), 0.5f, Palette.Text);
+            header.alignment = TextAlignmentOptions.TopLeft;
+            var footer = WorldText(t, "Footer", "", new Vector3(0, -0.475f, 0.01f), Quaternion.Euler(0, 180, 0), new Vector2(1.2f, 0.05f), 0.3f, Palette.TextDim);
+            footer.alignment = TextAlignmentOptions.Left;
+            footer.textWrappingMode = TextWrappingModes.NoWrap;
+            var map = root.AddComponent<WorldMapView>();
+            map.width = 1.12f;
+            map.height = 0.84f;
+            map.header = header;
+            map.footer = footer;
         }
 
         static void BuildWorkbench(Transform garage, Transform anchors, int index, Vector3 pos, float length, int minLevel)

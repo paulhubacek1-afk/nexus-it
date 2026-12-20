@@ -55,7 +55,14 @@ namespace NexusIT.Core
             if (s.software.products == null) s.software.products = new List<SoftwareProduct>();
             if (s.software.clients == null) s.software.clients = new List<GuardClient>();
             if (s.software.offers == null) s.software.offers = new List<GuardClient>();
-            s.saveVersion = 7;
+            if (s.market == null) s.market = new MarketState();
+            if (s.market.rivals == null) s.market.rivals = new List<RivalState>();
+            foreach (var r in s.market.rivals) if (r.cities == null) r.cities = new List<string>();
+            if (s.market.tenders == null) s.market.tenders = new List<TenderState>();
+            if (s.market.branches == null) s.market.branches = new List<BranchState>();
+            if (s.market.subsidiaries == null) s.market.subsidiaries = new List<SubsidiaryState>();
+            if (s.market.firmOffers == null) s.market.firmOffers = new List<SubsidiaryState>();
+            s.saveVersion = 8;
         }
 
         // ------------------------------------------------------------------ new game
@@ -149,6 +156,7 @@ namespace NexusIT.Core
             if (morning) StaffMorning();
             if (morning) ContractsMorning();
             if (morning) SoftwareMorning();
+            if (morning) MarketMorning();
             if (s.minute % 60 == 0) ResearchHour();
             if (s.minute >= s.company.nextRentMinute) DueRent();
             if (morning && !s.company.bankrupt) DueLoanRate();
@@ -198,6 +206,12 @@ namespace NexusIT.Core
                 case CommandType.StartGuardTask: return StartGuardTask(cmd.spot);
                 case CommandType.SetStrictness: return SetStrictness(cmd.spot);
                 case CommandType.AcceptGuardClient: return AcceptGuardClient(cmd.target);
+                case CommandType.BidTender: return BidTender(cmd.target, cmd.spot);
+                case CommandType.OpenBranch: return OpenBranch(cmd.defId);
+                case CommandType.UpgradeBranch: return UpgradeBranch(cmd.defId);
+                case CommandType.CloseBranch: return CloseBranch(cmd.defId);
+                case CommandType.BuyFirm: return BuyFirm(cmd.target);
+                case CommandType.AcquireRival: return AcquireRival(cmd.defId);
                 case CommandType.StartResearch: return StartResearch();
                 default: return CommandResult.Fail("Unbekannter Befehl.");
             }
@@ -848,7 +862,7 @@ namespace NexusIT.Core
             if (HasPerk(Perks.MasterWorkshop)) repBonus += 0.2f;
             bool remote = !regular && c.dronePad && NextRange(0, 100) < Balance.RemoteJobChancePercent;
             if (remote) repBonus += Balance.RemoteBudgetBonusPercent / 100f;
-            long budget = (long)((40_00 + FaultValue(model, faults) * 1.6f + difficulty * 25_00) * repBonus);
+            long budget = (long)((40_00 + FaultValue(model, faults) * 1.6f + difficulty * 25_00) * repBonus) * JobBudgetPercent / 100;
             budget = budget / 500 * 500; // round to 5 euro
             string customer = regular
                 ? State.regulars[NextRange(0, State.regulars.Count)]

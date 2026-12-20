@@ -197,7 +197,7 @@ namespace NexusIT.Tests
             var loaded = new Simulation(sim.State, DefaultContent.Build());
             Assert.IsTrue(loaded.State.facility.devices.All(d => d.health == 100f));
             Assert.AreEqual(Balance.AmbientTempC, loaded.State.facility.roomTempC);
-            Assert.AreEqual(7, loaded.State.saveVersion);
+            Assert.AreEqual(8, loaded.State.saveVersion);
         }
     }
 }

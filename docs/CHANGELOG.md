@@ -1,5 +1,54 @@
 # Changelog
 
+## Phase 8 – Konkurrenz und Weltmarkt (2026-12-20)
+
+### Neu
+
+- **Weltmarkt ab Level 8** (neuer Terminal-Tab „Markt“): Dein Unternehmen spielt jetzt gegen drei computergesteuerte
+  Konkurrenten mit eigenem Stil – *ByteWerk GmbH* (billig, Preisschlachten), *Alpen Systems AG* (teuer, gründlich) und
+  *Novacore International* (Konzern mit Büros in ganz Europa).
+  - Marktanteile aus der „Marktmacht“ (Level, Ruf, Produkte, Mitarbeiter, Standorte, Übernahmen). Die Konkurrenz wächst
+    auch, aber gebremst bis an eine Obergrenze.
+  - Ereignisse der Konkurrenz: Preisschlacht (3 Tage zahlen Reparaturkunden etwa 10 % weniger), neue Software-Version
+    (deine Software im selben Bereich verkauft sich schlechter, wenn sie schwächer ist), neue Büros in Städten,
+    Datenpannen (gut für deinen Ruf).
+- **Ausschreibungen**: Öffentliche Auftraggeber suchen Wartungsverträge (genug IT-Techniker), Hosting (genug freie
+  Server online) oder Software (eigenes Produkt mit Mindestqualität). Du bietest *Günstig* (85 %), *Normal* oder
+  *Premium* (115 %). Am Stichtag gewinnt die beste Mischung aus Preis und Ruf – gegen die Angebote der Konkurrenz.
+  Gewonnene Aufträge werden jeden Tag geprüft und bezahlt; nach 3 Fehltagen kündigt der Auftraggeber mit Vertragsstrafe.
+- **Standorte** in 12 Städten von Linz bis London (je nach Level und Ruf): Eröffnen, in drei Stufen ausbauen, schließen.
+  Jeder Standort kostet täglich und bringt Einnahmen abhängig vom Ruf – weniger, wenn ein Konkurrent in derselben Stadt sitzt.
+- **Übernahmen**: Kleine Firmen aus der Region kaufen (zahlen täglich Gewinn). Konkurrenten verkaufen erst, wenn sie
+  deutlich kleiner sind als du (unter 40 % deiner Marktmacht) – danach gibt es keine Preisschlacht und keine
+  Software-Konkurrenz mehr von ihnen.
+- **Marktführer**: Wer größer als alle Konkurrenten ist, bekommt einen besonderen Moment, XP und Ruf.
+- **Weltkarte** an der Garagen-Rückwand: Punktraster-Karte Europas mit Zentrale, eigenen Standorten samt
+  Verbindungslinien, Büros der Konkurrenz in ihren Farben und Marktanteilen. [E] öffnet den Markt im Terminal.
+- Das Terminal-Fenster ist etwas breiter, damit der zusätzliche Tab Platz hat.
+- Spielstand-Version 8 (ältere Spielstände laden weiter; der Markt öffnet sich beim nächsten Morgen ab Level 8).
+
+### Getestet
+
+- 9 neue Core-Tests: Markt öffnet erst ab Level 8, Anteile ergeben 100 %; Ausschreibung braucht die Voraussetzung,
+  günstiges Angebot gewinnt und zahlt täglich plus Bonus; nicht geliefert → Kündigung mit Strafe; schwaches teures
+  Angebot verliert gegen einen Konkurrenten; Standort braucht Level und Geld, verdient jeden Morgen, Ausbau und
+  Konkurrenz vor Ort wirken; Konkurrenten erst kaufbar, wenn sie schwach sind, danach keine Preisschlacht und keine
+  Software-Konkurrenz; regionale Firmen kaufen; Marktführer; alte Spielstände.
+  Insgesamt 81 Core-Tests und 77 Unity-Tests bestanden.
+- Rechnerische Probe über 80 Spieltage ohne eigene Aktionen: Die Konkurrenz wächst und flacht ab (Novacore etwa 230,
+  ByteWerk und Alpen etwa 100), der eigene Anteil sinkt dabei langsam – wer nichts tut, verliert Boden.
+- Im Editor gespielt (Level 12, mit Geld vorbereitet): Markt öffnet, vier Standorte eröffnet, einer ausgebaut, eine
+  Firma gekauft, auf eine Ausschreibung geboten und den Zuschlag bekommen. Weltkarte, Markt-Tab und die Momente
+  („Neuer Standort!“) geprüft. Keine Spielfehler im Log.
+- Windows-Build erfolgreich.
+
+### Bekannte Grenzen
+
+- Die Konkurrenten handeln nach einfachen Regeln (Wachstum, zufällige Ereignisse, Gebote), nicht nach einer echten KI.
+- Standorte sind reine Zahlen im Terminal und auf der Karte – man kann sie nicht besuchen.
+- Die Weltkarte ist eine grobe, handgezeichnete Umrisskarte.
+- Balancing über einen ganzen Spieldurchlauf ist nicht geprüft; die Zahlen sind rechnerisch abgeschätzt.
+
 ## Phase 7 – Software, Anti-Cheat und KI-Labor (2026-12-20)
 
 ### Neu

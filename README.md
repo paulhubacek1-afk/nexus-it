@@ -7,7 +7,7 @@ Du nimmst Reparaturaufträge an, findest den Fehler, tauschst Teile, lieferst au
 
 ![Werkbank nach bestandenem Funktionstest](docs/img/werkbank.png)
 
-## Stand: Phase 7 – Software, Anti-Cheat und KI-Labor
+## Stand: Phase 8 – Konkurrenz und Weltmarkt
 
 Was jetzt im Spiel steckt:
 
@@ -50,6 +50,10 @@ Was jetzt im Spiel steckt:
   Kassensystem, Praxisverwaltung und Shop-Baukasten, die sich täglich verkaufen. *NEXUS Guard* ist dein Anti-Cheat für
   Spielestudios – mit einer ehrlich geschätzten Erkennungsrate, die ohne neue Signaturen sinkt, und Fehlalarmen, wenn
   du zu streng einstellst. GPU-Cluster im KI-Labor forschen bis zum eigenen Produkt **NEXUS AI**.
+- **Konkurrenz und Weltmarkt** (ab Level 8, Terminal → *Markt*): drei Konkurrenten mit eigenem Stil kämpfen um
+  Marktanteile, starten Preisschlachten und bringen Konkurrenzprodukte. Du bietest bei öffentlichen Ausschreibungen,
+  eröffnest Standorte von Linz bis London, kaufst Firmen und – wenn sie schwach genug sind – auch Konkurrenten.
+  Eine Weltkarte an der Garagenwand zeigt dein Netz.
 - **Soundtrack**: drei eigene Musikstücke – Titelthema „Nexus Rising“, „Garage Hours“ am Tag und „Server Glow“ ab 20 Uhr –
   mit Überblendung, eigenem Lautstärkeregler (Einstellungen → Musik) und Absenken bei besonderen Momenten.
   Dazu Schritte, Tastaturtippen am Computer und ein Benachrichtigungston für neue Aufträge.
@@ -66,6 +70,10 @@ Was jetzt im Spiel steckt:
 ![Zwei Entwickler programmieren an ihren Arbeitsplätzen](docs/img/entwickler.png)
 
 ![NEXUS Guard im Terminal: ehrliche Erkennungsrate, Strenge, Studio-Lizenzen](docs/img/nexus-guard.png)
+
+![Weltkarte an der Garagenwand: Zentrale, eigene Standorte und Büros der Konkurrenz](docs/img/weltkarte.png)
+
+![Markt-Tab: Marktanteile der Konkurrenten](docs/img/markt-tab.png)
 
 ## Steuerung
 

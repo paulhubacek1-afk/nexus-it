@@ -178,7 +178,7 @@ namespace NexusIT.Tests
             var loaded = new Simulation(sim.State, DefaultContent.Build());
             Assert.IsNotNull(loaded.State.software);
             Assert.IsNotNull(loaded.State.software.products);
-            Assert.AreEqual(7, loaded.State.saveVersion);
+            Assert.AreEqual(8, loaded.State.saveVersion);
         }
     }
 }

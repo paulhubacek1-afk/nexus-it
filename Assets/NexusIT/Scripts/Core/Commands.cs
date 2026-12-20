@@ -42,6 +42,12 @@ namespace NexusIT.Core
         SetStrictness,      // spot: 0..2
         AcceptGuardClient,  // target: offer id
         StartResearch,
+        BidTender,          // target: tender id, spot: 0..2 (günstig, normal, premium)
+        OpenBranch,         // defId: city id
+        UpgradeBranch,      // defId: city id
+        CloseBranch,        // defId: city id
+        BuyFirm,            // target: firm offer id
+        AcquireRival,       // defId: rival id
     }
 
     /// <summary>
@@ -101,6 +107,12 @@ namespace NexusIT.Core
         public static Command SetStrictness(int level) => new Command { type = CommandType.SetStrictness, spot = level };
         public static Command AcceptGuardClient(int offerId) => new Command { type = CommandType.AcceptGuardClient, target = offerId };
         public static Command StartResearch() => new Command { type = CommandType.StartResearch };
+        public static Command BidTender(int tenderId, int level) => new Command { type = CommandType.BidTender, target = tenderId, spot = level };
+        public static Command OpenBranch(string cityId) => new Command { type = CommandType.OpenBranch, defId = cityId };
+        public static Command UpgradeBranch(string cityId) => new Command { type = CommandType.UpgradeBranch, defId = cityId };
+        public static Command CloseBranch(string cityId) => new Command { type = CommandType.CloseBranch, defId = cityId };
+        public static Command BuyFirm(int offerId) => new Command { type = CommandType.BuyFirm, target = offerId };
+        public static Command AcquireRival(string rivalId) => new Command { type = CommandType.AcquireRival, defId = rivalId };
         public static Command BuyDronePad() => new Command { type = CommandType.BuyDronePad };
         public static Command Promote(int employeeId) => new Command { type = CommandType.PromoteEmployee, target = employeeId };
     }
@@ -150,6 +162,7 @@ namespace NexusIT.Core
         RobotChanged,       // id = target device, amount = RobotStatus
         SoftwareChanged,    // team task, products, guard, research (amount 9 = NEXUS AI released)
         DroneFlight,        // id = job id, amount 1 = bringing a device, 0 = taking it back, 2 = pad built
+        WorldMarket,        // phase 8: amount 0 info, 1 tender won, 2 branch opened, 3 takeover, 4 rival news, 5 market opened, 9 market leader
     }
 
     public enum Tone { Neutral, Good, Bad, Warning }

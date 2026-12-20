@@ -397,7 +397,13 @@ namespace NexusIT.Game
                 case SimEventType.DataCenter:
                 case SimEventType.DroneFlight:
                 case SimEventType.SoftwareChanged:
+                case SimEventType.WorldMarket:
                     if (string.IsNullOrEmpty(e.text)) break;
+                    if (e.type == SimEventType.WorldMarket && e.amount == 9) { Moment("Marktführer!", e.text); break; }
+                    if (e.type == SimEventType.WorldMarket && e.amount == 5) { Moment("Der Weltmarkt ruft", e.text); break; }
+                    if (e.type == SimEventType.WorldMarket && e.amount == 3) { Moment("Übernahme!", e.text); break; }
+                    if (e.type == SimEventType.WorldMarket && e.amount == 2) { Moment("Neuer Standort!", e.text); break; }
+                    if (e.type == SimEventType.WorldMarket && e.amount == 1) { Moment("Zuschlag!", e.text); break; }
                     if (e.type == SimEventType.SoftwareChanged && e.amount == 9) { Moment("NEXUS AI ist live!", e.text); break; }
                     if (e.type == SimEventType.SoftwareChanged && e.amount == 2) { Moment("Veröffentlicht!", e.text); break; }
                     if (e.type == SimEventType.DroneFlight && e.amount == 2)

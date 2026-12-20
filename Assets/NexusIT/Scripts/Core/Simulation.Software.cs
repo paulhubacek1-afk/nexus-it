@@ -215,7 +215,7 @@ namespace NexusIT.Core
             int days = Math.Max(0, State.Day - (int)p.lastUpdateDay);
             float floor = def.id == SoftwareCatalog.NexusAi ? Balance.AiSalesFloor : Balance.SalesFloor;
             float decay = Math.Max(floor, (float)Math.Pow(Balance.SalesDecayPerDay, days));
-            return (long)(def.baseDailyCents * p.quality / 100f * decay) / 50 * 50;
+            return (long)(def.baseDailyCents * p.quality / 100f * decay * SoftwareCompetition(p)) / 50 * 50;
         }
 
         void SoftwareMorning()

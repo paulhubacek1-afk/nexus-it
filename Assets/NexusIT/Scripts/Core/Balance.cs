@@ -162,5 +162,24 @@ namespace NexusIT.Core
 
         // Career (phase 5)
         public const int XpPerContractServer = 20;
+
+        // Phase 8: competition and world market
+        public const int MarketUnlockLevel = 8;
+        public const int MaxOpenTenders = 2;
+        public const int TenderChancePercent = 60;
+        public const int TenderBidDays = 2;              // awarded on the second morning
+        public const int TenderMissedDaysCancel = 3;
+        public const int PriceWarBudgetPercent = 90;     // job budgets while a rival undercuts
+        public const int PriceWarDays = 3;
+        public const int RivalEventPerMille = 120;       // per rival and morning
+        public const float RivalAcquireRatio = 0.4f;     // a rival is for sale below this share of the player's power
+        public const long RivalPricePerPower = 800_00;
+        public const long RivalProfitPerPower = 10_00;
+        public const int FirmPriceDays = 20;             // local firms cost 20 days of their profit
+        public const int FirmOfferIntervalDays = 5;
+        public const int LocalRivalRevenuePercent = 80;  // a branch earns less where a rival has an office
+        public static readonly float[] BranchLevelRevenue = { 1f, 1.6f, 2.2f };
+        public const int BranchMaxLevel = 3;
+        public const int SoftwareCompetitionFloorPercent = 60;
     }
 }

@@ -12,11 +12,11 @@ namespace NexusIT.Game
     /// The screen of the old office PC in the garage: job board, parts shop and company/finances.
     /// It is a tool used inside the world (opened at the desk), not a replacement for the world.
     /// </summary>
-    public class TerminalUI : MonoBehaviour
+    public partial class TerminalUI : MonoBehaviour
     {
         public static TerminalUI Instance { get; private set; }
 
-        enum Tab { Jobs, Shop, Build, Staff, Software, Career, Bank, Company }
+        enum Tab { Jobs, Shop, Build, Staff, Software, Market, Career, Bank, Company }
 
         Canvas _canvas;
         RectTransform _content;
@@ -61,7 +61,7 @@ namespace NexusIT.Game
             _dim = dim;
 
             var win = UiKit.Panel(_canvas.transform, "Window", new Color(0.06f, 0.075f, 0.09f, 0.98f));
-            win.rectTransform.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1380, 860));
+            win.rectTransform.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1500, 860));
             UiKit.Border(win, Palette.PanelLine, 2f);
             _win = win.rectTransform;
 
@@ -76,6 +76,7 @@ namespace NexusIT.Game
             _tabButtons[Tab.Build] = UiKit.Button(tabs, "Ausbau", () => Show(Tab.Build), 120);
             _tabButtons[Tab.Staff] = UiKit.Button(tabs, "Personal", () => Show(Tab.Staff), 140);
             _tabButtons[Tab.Software] = UiKit.Button(tabs, "Software", () => Show(Tab.Software), 145);
+            _tabButtons[Tab.Market] = UiKit.Button(tabs, "Markt", () => Show(Tab.Market), 110);
             _tabButtons[Tab.Career] = UiKit.Button(tabs, "Karriere", () => Show(Tab.Career), 140);
             _tabButtons[Tab.Bank] = UiKit.Button(tabs, "Bank", () => Show(Tab.Bank), 100);
             _tabButtons[Tab.Company] = UiKit.Button(tabs, "Finanzen", () => Show(Tab.Company), 140);
@@ -91,7 +92,7 @@ namespace NexusIT.Game
 
             // CRT power line: a bright horizontal beam the window opens out of
             _scan = UiKit.Panel(_canvas.transform, "CrtLine", new Color(0.85f, 0.97f, 1f, 0f), rounded: false);
-            _scan.rectTransform.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1380, 4));
+            _scan.rectTransform.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1500, 4));
             _scan.raycastTarget = false;
         }
 
@@ -211,6 +212,7 @@ namespace NexusIT.Game
                 case Tab.Staff: BuildStaff(sim); break;
                 case Tab.Career: BuildCareer(sim); break;
                 case Tab.Software: BuildSoftware(sim); break;
+                case Tab.Market: BuildMarket(sim); break;
                 case Tab.Bank: BuildBank(sim); break;
                 case Tab.Company: BuildCompany(sim); break;
             }
@@ -244,7 +246,7 @@ namespace NexusIT.Game
         void Note(string text)
         {
             var t = UiKit.Label(_content, "Note", text, 19, Palette.TextDim);
-            UiKit.Size(t, -1, Mathf.Max(30, t.GetPreferredValues(text, 1250, 0).y + 6));
+            UiKit.Size(t, -1, Mathf.Max(30, t.GetPreferredValues(text, 1370, 0).y + 6));
         }
 
         void BuildJobs(Simulation sim)

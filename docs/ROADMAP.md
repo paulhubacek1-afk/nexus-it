@@ -64,9 +64,14 @@ KI-Produkt NEXUS AI.
 
 Offen für später: Stühle und Sitz-Animation, Software-Aufträge von Kunden, Konkurrenzprodukte am Markt (Phase 8).
 
-## Phase 8 – Konkurrenz und Weltmarkt
+## Phase 8 – Konkurrenz und Weltmarkt ✅
 
-- KI-Konkurrenten, Ausschreibungen, Übernahmen, internationale Standorte.
+Ab Level 8 drei computergesteuerte Konkurrenten mit eigenem Stil (Preisschlachten, Software-Konkurrenz, neue Büros),
+öffentliche Ausschreibungen mit Preis-Angeboten und täglicher Lieferpflicht, Standorte in 12 europäischen Städten,
+Übernahmen regionaler Firmen und geschwächter Konkurrenten, Marktführerschaft als Ziel. Eine Weltkarte an der
+Garagenwand zeigt das eigene Netz und die Konkurrenz.
+
+Offen für später: besuchbare Standorte, Standort-Manager als Mitarbeiter, feindliche Übernahmeversuche der Konkurrenz.
 
 ## Phase 9 – NEXUS CONNECT (Multiplayer)
 

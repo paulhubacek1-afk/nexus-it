@@ -267,6 +267,74 @@ namespace NexusIT.Core
         public float researchPoints;
     }
 
+    public enum TenderKind { Service, Hosting, Software }
+    public enum TenderStatus { Open, Running, Done, Lost, Cancelled }
+
+    /// <summary>A public call for bids (phase 8): the cheapest good offer wins, then it has to be delivered daily.</summary>
+    [Serializable]
+    public class TenderState
+    {
+        public int id;
+        public string buyer;
+        public TenderKind kind;
+        public int need;                // technicians, servers or minimum software quality
+        public string defId;            // software tenders: which product
+        public int days, daysLeft, missedDays;
+        public long payPerDayCents, bonusCents;
+        public int closesDay;           // awarded on this morning
+        public int bidPercent;          // 0 = no bid, else 85 / 100 / 115
+        public TenderStatus status;
+        public string winner = "";
+    }
+
+    [Serializable]
+    public class RivalState
+    {
+        public string id;
+        public float power;
+        public int reputation;
+        public int softwareQuality;
+        public int priceWarDays;
+        public bool acquired;
+        public List<string> cities = new List<string>();
+    }
+
+    [Serializable]
+    public class BranchState
+    {
+        public string cityId;
+        public int level = 1;
+        public int openedDay;
+        public long lastNetCents;
+        public long totalNetCents;
+    }
+
+    /// <summary>A bought company: a local firm or a former rival. Pays a daily profit.</summary>
+    [Serializable]
+    public class SubsidiaryState
+    {
+        public int id;
+        public string name;
+        public long dailyProfitCents;
+        public long priceCents;         // offers only
+        public string rivalId = "";     // set when this was a rival
+        public long earnedCents;
+    }
+
+    [Serializable]
+    public class MarketState
+    {
+        public bool open;               // unlocked at Balance.MarketUnlockLevel
+        public List<RivalState> rivals = new List<RivalState>();
+        public List<TenderState> tenders = new List<TenderState>();
+        public List<BranchState> branches = new List<BranchState>();
+        public List<SubsidiaryState> subsidiaries = new List<SubsidiaryState>();
+        public List<SubsidiaryState> firmOffers = new List<SubsidiaryState>();
+        public int firmOffersDay;
+        public int tendersWon, tendersLost;
+        public bool leader;             // the "market leader" moment was shown
+    }
+
     [Serializable]
     public class GameStats
     {
@@ -289,7 +357,7 @@ namespace NexusIT.Core
     [Serializable]
     public class GameState
     {
-        public int saveVersion = 7;
+        public int saveVersion = 8;
         public int seed;
         public uint rng;
         public long minute;             // game time in minutes since day 1, 00:00
@@ -313,6 +381,7 @@ namespace NexusIT.Core
         public List<HostingContract> contracts = new List<HostingContract>();
         public List<HostingContract> contractOffers = new List<HostingContract>();
         public SoftwareState software = new SoftwareState();
+        public MarketState market = new MarketState();
 
         public int Day => (int)(minute / (24 * 60)) + 1;
         public int HourOfDay => (int)(minute / 60 % 24);
