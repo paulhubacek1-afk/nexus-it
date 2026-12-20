@@ -180,6 +180,7 @@ namespace NexusIT.Core
                 case CommandType.PowerTest: return PowerTest(cmd.target);
                 case CommandType.PickUpComputer: return PickUp(cmd.target, cmd.playerId);
                 case CommandType.PlaceComputer: return Place(cmd.target, cmd.area, cmd.spot, cmd.playerId);
+                case CommandType.ReleaseCarried: return ReleaseCarried(cmd.target);
                 case CommandType.SellScrap: return SellScrap();
                 case CommandType.PayDebt: return PayDebt();
                 case CommandType.UpgradeGarage: return UpgradeGarage();
@@ -422,6 +423,32 @@ namespace NexusIT.Core
             pc.carriedBy = playerId;
             Emit(SimEventType.ComputerMoved, pc.id, 0, null, Tone.Neutral);
             return CommandResult.Ok();
+        }
+
+        /// <summary>A co-op player left while carrying a device: put it into a free intake spot (or a free bench).</summary>
+        CommandResult ReleaseCarried(int playerId)
+        {
+            int moved = 0;
+            foreach (var pc in State.computers)
+            {
+                if (pc.area != SpotArea.Carried || pc.carriedBy != playerId) continue;
+                int spot = FreeSpot(SpotArea.Intake, Balance.IntakeSpots);
+                var area = SpotArea.Intake;
+                if (spot < 0)
+                {
+                    area = SpotArea.Workbench;
+                    spot = -1;
+                    for (int b = 0; WorkbenchExists(b); b++)
+                        if (State.ComputerAt(SpotArea.Workbench, b) == null && State.BenchOwner(b) == null) { spot = b; break; }
+                }
+                if (spot < 0) continue; // nowhere to put it: it stays with that player id until a spot frees up
+                pc.area = area;
+                pc.spot = spot;
+                pc.carriedBy = -1;
+                moved++;
+                Emit(SimEventType.ComputerMoved, pc.id, 0, null, Tone.Neutral);
+            }
+            return moved > 0 ? CommandResult.Ok("Ein getragenes Gerät wurde ins Regal zurückgestellt.") : CommandResult.Ok();
         }
 
         CommandResult Place(int pcId, SpotArea area, int spot, int playerId)

@@ -26,6 +26,7 @@ namespace NexusIT.Game
         TextMeshProUGUI _dayCard, _dayCardSub;
         int _lastDay = -1;
         bool _wasPlaying;
+        TextMeshProUGUI _online;
         TextMeshProUGUI _company, _money, _clock, _rent, _level, _rep, _goal, _prompt, _promptTitle, _promptSub, _carry;
         Image _xpFill, _crosshair, _holdRing, _flash;
         RectTransform _toastRoot, _banner, _floatRoot;
@@ -81,6 +82,11 @@ namespace NexusIT.Game
             var card = UiKit.Panel(root, "CompanyCard", Palette.PanelBg);
             card.rectTransform.Anchor(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -28), new Vector2(430, 176));
             _cardL = card.rectTransform; _cardLPos = _cardL.anchoredPosition;
+            // NEXUS CONNECT roster under the card (only online)
+            _online = UiKit.Label(card.transform, "Online", "", 17, Palette.Text, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+            _online.rectTransform.Anchor(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(4, -8), new Vector2(0, 26));
+            _online.outlineWidth = 0.2f;
+            _online.outlineColor = Palette.Shadow;
             UiKit.Border(card, Palette.PanelLine);
             _company = UiKit.Label(card.transform, "Company", "", 20, Palette.TextDim, TextAlignmentOptions.TopLeft, FontStyles.Bold | FontStyles.UpperCase);
             _company.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(22, -14), new Vector2(-44, 28));
@@ -234,6 +240,15 @@ namespace NexusIT.Game
             UiKit.Clear(_toastRoot);
         }
 
+        static string OnlineLine(GameRoot root)
+        {
+            if (root.Mode == NetMode.Offline || NetPresence.Instance == null) return "";
+            var sb = new System.Text.StringBuilder(root.Mode == NetMode.Host ? "<color=#9C9686>ONLINE · HOST</color>  " : "<color=#9C9686>ONLINE</color>  ");
+            foreach (var p in NetPresence.Instance.Players())
+                sb.Append($"<color={Palette.Rich(NetPresence.ColorOf(p.id))}>■ {p.name}</color>  ");
+            return sb.ToString();
+        }
+
         void Update()
         {
             var root = GameRoot.Instance;
@@ -253,6 +268,7 @@ namespace NexusIT.Game
             _money.text = Money.Format(_moneyShown);
             _money.color = _moneyShown < 0 ? Palette.Warning : Palette.Money;
             _clock.text = $"Tag {s.Day} · {s.HourOfDay:00}:{s.MinuteOfHour:00} Uhr";
+            _online.text = OnlineLine(root);
 
             long rentIn = c.nextRentMinute - s.minute;
             if (c.dunningStage > 0)

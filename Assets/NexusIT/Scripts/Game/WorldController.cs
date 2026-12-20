@@ -84,7 +84,35 @@ namespace NexusIT.Game
             if (sim == null) return;
 
             foreach (var pc in sim.State.computers) Spawn(pc);
-            if (player != null && playerSpawn != null) player.Teleport(playerSpawn.position, playerSpawn.eulerAngles.y);
+            if (player != null && playerSpawn != null && !GameRoot.Instance.KeepPlayerPosition)
+            {
+                // Co-op partners spawn side by side instead of inside each other.
+                int id = GameRoot.Instance.LocalPlayerId;
+                var offset = playerSpawn.right * (id == 0 ? 0f : (id % 2 == 1 ? 0.9f : -0.9f) * ((id + 1) / 2));
+                player.Teleport(playerSpawn.position + offset, playerSpawn.eulerAngles.y);
+            }
+        }
+
+        /// <summary>Devices a co-op partner carries follow that partner's avatar.</summary>
+        void LateUpdate()
+        {
+            var root = GameRoot.Instance;
+            if (root == null || root.Mode == NetMode.Offline || root.Sim == null) return;
+            foreach (var kv in _views)
+            {
+                var view = kv.Value;
+                if (view == null) continue;
+                var st = root.Sim.State.Computer(kv.Key);
+                if (st == null || st.area != SpotArea.Carried || st.carriedBy == root.LocalPlayerId) continue;
+                var hand = NetPresence.Instance != null ? NetPresence.Instance.HandOf(st.carriedBy) : null;
+                if (hand != null && view.transform.parent != hand)
+                {
+                    view.transform.SetParent(hand, false);
+                    view.transform.localPosition = Vector3.zero;
+                    view.transform.localRotation = Quaternion.identity;
+                }
+                view.gameObject.SetActive(hand != null);
+            }
         }
 
         void OnSimEvent(SimEvent e)
@@ -138,7 +166,9 @@ namespace NexusIT.Game
             if (st.area == SpotArea.Carried)
             {
                 bool mine = st.carriedBy == GameRoot.Instance.LocalPlayerId;
-                view.transform.SetParent(mine ? holdPoint : null, false);
+                var partner = !mine && NetPresence.Instance != null ? NetPresence.Instance.HandOf(st.carriedBy) : null;
+                view.gameObject.SetActive(mine || partner != null);
+                view.transform.SetParent(mine ? holdPoint : partner, false);
                 view.transform.localPosition = Vector3.zero;
                 view.transform.localRotation = Quaternion.identity;
                 view.SetCarried(true);
@@ -150,6 +180,7 @@ namespace NexusIT.Game
                 Debug.LogWarning($"[NEXUS IT] Kein Anker für {st.area} #{st.spot}");
                 return;
             }
+            view.gameObject.SetActive(true);
             view.transform.SetParent(anchor.transform, false);
             view.transform.localPosition = Vector3.zero;
             view.transform.localRotation = Quaternion.identity;

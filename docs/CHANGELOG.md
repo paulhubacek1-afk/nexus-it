@@ -1,5 +1,61 @@
 # Changelog
 
+## Phase 9 – NEXUS CONNECT (2026-12-20)
+
+### Neu
+
+- **Koop-Multiplayer für bis zu 4 Spieler in derselben Firma.** Ein Spieler hostet sein laufendes Spiel
+  (Pausemenü → *Online öffnen*), die anderen treten über *NEXUS CONNECT* im Hauptmenü bei (Name und Adresse, z. B.
+  `192.168.0.20:7777`). Alternativ per Startparameter: `NexusIT.exe -connect 192.168.0.20:7777 -name Ben`.
+- **Der Host entscheidet alles.** Nur der Host lässt die Zeit laufen und führt Befehle aus. Clients schicken jede
+  Aktion an den Host und spielen genau das nach, was der Host zurückschickt (Zeit und Befehle in derselben
+  Reihenfolge). Jede Stunde vergleicht der Client eine Prüfsumme; weicht sie ab, holt er sich den kompletten Stand neu.
+- **Mitspieler sind sichtbar**: einfache Figuren in Spielerfarbe mit Namensschild, die sich flüssig bewegen. Wer ein
+  Gerät trägt, trägt es auch bei den anderen sichtbar vor sich.
+- Verlässt jemand das Spiel mit einem Gerät in der Hand, stellt der Host es zurück ins Eingangsregal.
+- Online läuft die Zeit weiter, auch wenn jemand im Pausemenü ist.
+- Nur der Host speichert (Autosave und Slots). Lädt der Host einen Spielstand, bekommen alle den neuen Stand.
+- HUD zeigt online die Mitspieler in ihren Farben, das Pausemenü Port, LAN-Adresse und Spielerliste.
+- Verbindungsabbrüche führen zurück ins Hauptmenü und nennen den Grund.
+
+### Schutz gegen Mogeln (mit ehrlichen Grenzen)
+
+- Die Spieler-ID kommt aus der Verbindung, nicht aus der Nachricht: Ein Client kann nicht als jemand anderes handeln.
+- Jeder Befehl wird auf dem Host von denselben Regeln geprüft wie im Einzelspieler (Geld, Inventar, Voraussetzungen).
+- Begrenzungen: höchstens 20 Aktionen pro Sekunde je Client (kurze Spitzen bis 40), Nachrichten vom Client höchstens
+  8 KB, unbekannte Befehle und Host-Befehle werden abgelehnt, ungültige Positionen ignoriert, Namen bereinigt.
+- **Grenzen:** Der Host ist vollständig vertrauenswürdig – ein veränderter Host kann alles. Spielt nur mit Leuten,
+  denen ihr vertraut. Es gibt keine Überwachung der Spieler-PCs und keine Verschlüsselung der Verbindung.
+
+### Bewusst nicht enthalten
+
+- **Kein Online-Dienst (Lobby, Relay, Matchmaking).** Die Verbindung ist direkt (TCP, Port 7777): im selben Netzwerk
+  sofort, übers Internet nur mit Portfreigabe am Router oder über ein VPN. Unity Lobby/Relay bräuchte ein eigenes
+  Unity-Cloud-Projekt mit Kontingenten und ließ sich hier nicht testen; die Netzwerkschicht ist so gebaut, dass ein
+  anderer Transport später angeschlossen werden kann.
+- Keine Bewegungs-Vorhersage: Aktionen eines Clients brauchen einen Hin- und Rückweg zum Host, bevor man ihre Wirkung
+  sieht (im LAN nicht spürbar, übers Internet je nach Ping).
+- Keine Animationen der Figuren, kein Chat, keine Sprachfunktion.
+
+### Getestet
+
+- 12 neue Tests über echte TCP-Verbindungen auf dem eigenen Rechner: Beitritt mit vollständigem Stand; ein ganzer
+  Spieltag mit Befehlen von Host und zwei Clients bleibt ohne einen einzigen Abgleich identisch; Client kann nicht
+  als Host handeln; getragenes Gerät wird beim Verlassen freigegeben; Host-Befehl abgelehnt; Flut von 200 Befehlen
+  wird begrenzt; zu große Nachricht trennt den Client; falsche Version und volles Spiel werden abgelehnt; künstliche
+  Abweichung wird erkannt und per Neuladen repariert; Positionen werden weitergereicht, Namen bereinigt;
+  Adress-Eingabe; Host beendet → Client wird getrennt. Insgesamt 94 Core-Tests (dotnet) und 89 Unity-Tests bestanden.
+- **Zwei echte Spielinstanzen:** Unity-Editor als Host, ein Linux-Build des Spiels als Client (`-connect`).
+  Beitritt, Figuren und Namensschilder auf beiden Seiten, drei Spieltage mit Befehlen ohne Abweichung, absichtlich
+  verfälschter Host-Stand wurde beim Client repariert (gleicher Kontostand auf beiden Bildschirmen), Host beendet →
+  Client landet im Hauptmenü.
+- Editor als Client gegen einen Test-Host: Beitritt über das Menü, Fehlermeldung bei falscher Adresse, Auftrag
+  annehmen, Gerät aufheben (liegt in den eigenen Händen), abgelehnter Kauf zeigt die Meldung des Hosts, Pausemenü
+  hält die Zeit nicht an, Trennen mit Gerät in der Hand gibt es frei, der Client schreibt keinen Autosave.
+- Ein dritter Test-Client hat ein Gerät aufgehoben: Es hängt beim Host sichtbar an dessen Figur.
+- Windows-Build erstellt. **Nicht getestet:** Spiel über das Internet oder zwischen zwei echten Windows-PCs,
+  Verhalten bei schlechter Verbindung (Paketverlust, hoher Ping), Windows-Firewall-Abfrage beim ersten Hosten.
+
 ## Phase 8 – Konkurrenz und Weltmarkt (2026-12-20)
 
 ### Neu

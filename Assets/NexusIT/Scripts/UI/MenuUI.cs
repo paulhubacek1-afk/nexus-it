@@ -13,7 +13,12 @@ namespace NexusIT.Game
     {
         Canvas _canvas;
         Image _fade;
-        RectTransform _title, _pause, _slots, _settings, _ended, _newGame;
+        RectTransform _title, _pause, _slots, _settings, _ended, _newGame, _connect;
+        TMP_InputField _nameInput, _addressInput;
+        TextMeshProUGUI _connectStatus, _onlineStatus, _titleNote;
+        Button _onlineBtn, _saveBtn, _loadBtn, _menuBtn;
+        RectTransform _pauseBox;
+        float _nextStatus;
         TextMeshProUGUI _prompt, _slotsTitle, _endStats;
         RectTransform _slotList;
         TMP_InputField _companyInput;
@@ -58,15 +63,18 @@ namespace NexusIT.Game
             tag.alpha = 0.8f;
 
             _nameGlitch = GlitchText.Attach(name);
+            _titleNote = UiKit.Label(_title, "NetNote", "", 20, Palette.Warning, TextAlignmentOptions.Center, FontStyles.Bold);
+            _titleNote.rectTransform.Anchor(new Vector2(0.5f, 0.38f), new Vector2(0.5f, 0.38f), new Vector2(0.5f, 0f), new Vector2(0, 14), new Vector2(1100, 30));
             var buttons = _buttons = UiKit.Rect(_title, "Buttons");
-            buttons.Anchor(new Vector2(0.5f, 0.38f), new Vector2(0.5f, 0.38f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(380, 360));
+            buttons.Anchor(new Vector2(0.5f, 0.38f), new Vector2(0.5f, 0.38f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(380, 430));
             UiKit.VList(buttons, 12, 0, TextAnchor.UpperCenter);
             _continueBtn = UiKit.Button(buttons, "Fortsetzen", ContinueLatest, 380, 58, accent: true);
             UiKit.Button(buttons, "Neues Spiel", () => Show(_newGame), 380, 58);
             UiKit.Button(buttons, "Spielstand laden", () => OpenSlots(false, _title), 380, 58);
+            UiKit.Button(buttons, "NEXUS CONNECT", OpenConnect, 380, 58);
             UiKit.Button(buttons, "Einstellungen", () => OpenSettings(_title), 380, 58);
             UiKit.Button(buttons, "Beenden", Quit, 380, 58);
-            _prompt = UiKit.Label(_title, "Version", "Prototyp · Phase 3 · Anbau & Server", 16, Palette.TextDim, TextAlignmentOptions.Center);
+            _prompt = UiKit.Label(_title, "Version", "Prototyp · Phase 9 · NEXUS CONNECT", 16, Palette.TextDim, TextAlignmentOptions.Center);
             _prompt.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(800, 30));
 
             // ---------------- New game: company name
@@ -81,14 +89,42 @@ namespace NexusIT.Game
             UiKit.Button(ngRow, "Zurück", () => Show(_title), 220);
             UiKit.Button(ngRow, "Garage aufsperren", StartNew, 300, 56, accent: true);
 
+            // ---------------- NEXUS CONNECT: join a co-op game
+            _connect = Screen(root, "Connect", 0.8f);
+            var cBox = Box(_connect, new Vector2(820, 700), "NEXUS CONNECT");
+            var cHint = UiKit.Label(cBox, "Hint",
+                "Koop mit bis zu 4 Spielern in derselben Firma. Beitreten: Adresse des Hosts eingeben (z. B. 192.168.0.20:7777).\n" +
+                "Hosten: eigenes Spiel starten oder laden, dann im Pausemenü „Online öffnen“.", 19, Palette.TextDim);
+            UiKit.Size(cHint, -1, 84);
+            UiKit.Size(UiKit.Label(cBox, "NameL", "Dein Name", 18, Palette.Text), -1, 24);
+            _nameInput = Input(cBox, PlayerPrefs.GetString("nx_name", "Techniker"));
+            _nameInput.characterLimit = NetProtocol.MaxNameLength;
+            UiKit.Size(UiKit.Label(cBox, "AddrL", "Adresse des Hosts", 18, Palette.Text), -1, 24);
+            _addressInput = Input(cBox, PlayerPrefs.GetString("nx_addr", "127.0.0.1:" + NetProtocol.DefaultPort));
+            _addressInput.characterLimit = 64;
+            _connectStatus = UiKit.Label(cBox, "Status", "", 19, Palette.Accent, TextAlignmentOptions.Center);
+            UiKit.Size(_connectStatus, -1, 56);
+            var cRow = UiKit.Rect(cBox, "Row");
+            UiKit.HList(cRow, 16, 0, TextAnchor.MiddleCenter);
+            UiKit.Size(cRow, -1, 60);
+            UiKit.Button(cRow, "Zurück", () => { if (GameRoot.Instance.IsClient) GameRoot.Instance.LeaveOnline(null, toTitle: false); Show(_title); }, 220);
+            UiKit.Button(cRow, "Beitreten", Join, 300, 56, accent: true);
+            var cNote = UiKit.Label(cBox, "Note",
+                "Direkte Verbindung, kein Online-Dienst: im eigenen Netzwerk sofort, übers Internet nur mit Portfreigabe oder VPN. " +
+                "Der Host entscheidet über alles – spiele nur mit Leuten, denen du vertraust.", 16, Palette.TextDim);
+            UiKit.Size(cNote, -1, 60);
+
             // ---------------- Pause
             _pause = Screen(root, "Pause", 0.7f);
-            var pBox = Box(_pause, new Vector2(460, 470), "PAUSE");
+            var pBox = _pauseBox = Box(_pause, new Vector2(520, 640), "PAUSE");
             UiKit.Button(pBox, "Weiter", () => GameRoot.Instance.SetShell(ShellState.Playing), 380, 56, accent: true);
-            UiKit.Button(pBox, "Speichern", () => OpenSlots(true, _pause), 380, 56);
-            UiKit.Button(pBox, "Laden", () => OpenSlots(false, _pause), 380, 56);
+            _saveBtn = UiKit.Button(pBox, "Speichern", () => OpenSlots(true, _pause), 380, 56);
+            _loadBtn = UiKit.Button(pBox, "Laden", () => OpenSlots(false, _pause), 380, 56);
+            _onlineBtn = UiKit.Button(pBox, "Online öffnen", ToggleHosting, 380, 56);
             UiKit.Button(pBox, "Einstellungen", () => OpenSettings(_pause), 380, 56);
-            UiKit.Button(pBox, "Hauptmenü", () => FadeThen(() => GameRoot.Instance.QuitToTitle()), 380, 56);
+            _menuBtn = UiKit.Button(pBox, "Hauptmenü", () => FadeThen(() => GameRoot.Instance.QuitToTitle()), 380, 56);
+            _onlineStatus = UiKit.Label(pBox, "Online", "", 17, Palette.TextDim, TextAlignmentOptions.Center);
+            UiKit.Size(_onlineStatus, -1, 70);
 
             // ---------------- Slots
             _slots = Screen(root, "Slots", 0.8f);
@@ -178,6 +214,8 @@ namespace NexusIT.Game
             {
                 case ShellState.Title:
                     _continueBtn.gameObject.SetActive(SaveSystem.AnyExists());
+                    var why = GameRoot.Instance.LastNetMessage;
+                    _titleNote.text = string.IsNullOrEmpty(why) ? "" : "NEXUS CONNECT: " + why;
                     Show(_title);
                     if (_titleIntro != null) StopCoroutine(_titleIntro);
                     _titleIntro = StartCoroutine(TitleIntro());
@@ -186,6 +224,7 @@ namespace NexusIT.Game
                     HideAll();
                     break;
                 case ShellState.Paused:
+                    RefreshPause();
                     Show(_pause);
                     break;
                 case ShellState.Ended:
@@ -201,7 +240,7 @@ namespace NexusIT.Game
 
         void HideAll()
         {
-            foreach (var s in new[] { _title, _pause, _slots, _settings, _ended, _newGame }) s.gameObject.SetActive(false);
+            foreach (var s in new[] { _title, _pause, _slots, _settings, _ended, _newGame, _connect }) s.gameObject.SetActive(false);
         }
 
         void Show(RectTransform screen)
@@ -250,6 +289,12 @@ namespace NexusIT.Game
 
         void Update()
         {
+            if (Time.unscaledTime >= _nextStatus)
+            {
+                _nextStatus = Time.unscaledTime + 0.25f;
+                if (_connect != null && _connect.gameObject.activeInHierarchy) RefreshConnect();
+                if (_pause != null && _pause.gameObject.activeInHierarchy) RefreshPause();
+            }
             if (_title == null || !_title.gameObject.activeInHierarchy || _introRunning) return;
             if (Time.unscaledTime < _nextGlitch) return;
             _nextGlitch = Time.unscaledTime + UnityEngine.Random.Range(5f, 8f);
@@ -280,6 +325,95 @@ namespace NexusIT.Game
             {
                 if (!GameRoot.Instance.LoadGame(slot, out var err)) GameRoot.Instance.Notify(err, Tone.Bad);
             });
+        }
+
+        // ------------------------------------------------------------------ NEXUS CONNECT
+
+        void OpenConnect()
+        {
+            RefreshConnect();
+            Show(_connect);
+        }
+
+        void Join()
+        {
+            var root = GameRoot.Instance;
+            PlayerPrefs.SetString("nx_name", _nameInput.text);
+            PlayerPrefs.SetString("nx_addr", _addressInput.text);
+            if (!root.JoinOnline(_addressInput.text, _nameInput.text, out var err))
+            {
+                Sfx.Play(SfxId.Error);
+                _connectStatus.text = $"<color={Palette.Rich(Palette.Warning)}>{err}</color>";
+                return;
+            }
+            Sfx.Play(SfxId.Confirm);
+            RefreshConnect();
+        }
+
+        void RefreshConnect()
+        {
+            var root = GameRoot.Instance;
+            if (root.IsClient && root.Client != null && root.Client.Status == NetClientStatus.Connecting)
+                _connectStatus.text = "Verbinde mit dem Host " + new string('.', 1 + (int)(Time.unscaledTime * 3) % 3);
+            else if (!string.IsNullOrEmpty(root.LastNetMessage))
+                _connectStatus.text = $"<color={Palette.Rich(Palette.Warning)}>{root.LastNetMessage}</color>";
+            else if (!root.IsClient) _connectStatus.text = "";
+        }
+
+        void ToggleHosting()
+        {
+            var root = GameRoot.Instance;
+            if (root.Host != null) { root.StopHosting(); Sfx.Play(SfxId.Click); RefreshPause(); return; }
+            string name = PlayerPrefs.GetString("nx_name", "Chef");
+            if (root.StartHosting(NetProtocol.DefaultPort, name, out var err)) Sfx.Play(SfxId.Confirm);
+            else { Sfx.Play(SfxId.Error); root.Notify(err, Tone.Bad); }
+            RefreshPause();
+        }
+
+        void RefreshPause()
+        {
+            var root = GameRoot.Instance;
+            bool client = root.IsClient;
+            _saveBtn.gameObject.SetActive(!client);
+            _loadBtn.gameObject.SetActive(!client);
+            _onlineBtn.gameObject.SetActive(!client);
+            _pauseBox.sizeDelta = new Vector2(520, client ? 430 : 640);
+            UiKit.SetButtonLabel(_menuBtn, client ? "Verbindung trennen" : "Hauptmenü");
+            UiKit.SetButtonLabel(_onlineBtn, root.Host != null ? "Online schließen" : "Online öffnen");
+            string players = "";
+            var list = NetPresence.Instance != null ? NetPresence.Instance.Players() : null;
+            if (list != null && list.Count > 0)
+            {
+                var names = new System.Collections.Generic.List<string>();
+                foreach (var p in list) names.Add(p.name);
+                players = $"\n{list.Count} Spieler: {string.Join(", ", names)}";
+            }
+            if (client)
+                _onlineStatus.text = $"Online als Gast · die Zeit läuft weiter · Speichern macht der Host{players}";
+            else if (root.Host != null)
+                _onlineStatus.text = $"<color={Palette.Rich(Palette.Accent)}>Online · Port {root.Host.Port} · {LocalAddresses()}</color> · Zeit läuft weiter{players}";
+            else
+                _onlineStatus.text = "Offline · „Online öffnen“ lässt bis zu 3 Mitspieler beitreten.";
+        }
+
+        static string _addresses;
+        static string LocalAddresses()
+        {
+            if (_addresses != null) return _addresses;
+            var list = new System.Collections.Generic.List<string>();
+            try
+            {
+                foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
+                    if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
+                    foreach (var a in ni.GetIPProperties().UnicastAddresses)
+                        if (a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork) list.Add(a.Address.ToString());
+                }
+            }
+            catch (Exception) { }
+            if (list.Count > 3) list.RemoveRange(3, list.Count - 3);
+            return _addresses = list.Count > 0 ? "IP " + string.Join(" / ", list) : "IP: siehe Netzwerkeinstellungen";
         }
 
         void OpenSettings(RectTransform returnTo)

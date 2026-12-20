@@ -121,15 +121,28 @@ Assets/NexusIT/Tests/EditMode   NUnit-Tests der Simulation
   und setzt Stecknadeln bei jedem `SimEventType.WorldMarket`. Lokales +z zeigt in den Raum, daher läuft
   Osten nach −x.
 
-## Vorbereitung für Multiplayer (Phase 9)
+## NEXUS CONNECT (Phase 9)
 
-Die Trennung ist so gebaut, dass NEXUS CONNECT keinen Umbau der Spiellogik braucht:
+Eigene kleine Netzwerkschicht in `Core/` (nur `System.Net.Sockets`, keine Pakete, keine Threads – alles wird aus dem
+`Update` abgefragt):
 
-1. Der Host besitzt die einzige `Simulation`.
-2. `GameRoot.Execute` wird zu: Client → `ServerRpc(Command)` → Host prüft mit `Simulation.Execute` → Ergebnis und
-   `SimEvent`s per `ClientRpc` an alle.
-3. `Command.playerId` steht schon drin (wer trägt welchen PC, `ComputerState.carriedBy`).
-4. Clients bekommen beim Beitritt einen Zustands-Snapshot (dasselbe JSON wie der Spielstand).
+- `NetProtocol`: Nachrichtenrahmen `[int32 Länge][Typ][Daten]`, Binärformat für `Command`, `StateHash` (Ganzzahl-Felder
+  plus RNG-Zustand und Gerätepositionen), Grenzen (Größe, Rate, Spielerzahl), `NetConnection` mit Rahmen-Parser.
+- `NetHost` läuft neben der Host-`Simulation`: `AfterTick()` direkt nach `Sim.Tick` schickt `Tick(minute)` und jede
+  volle Stunde `Hash`; `ExecuteLocal` und Client-Befehle laufen über `Apply` (ausführen und als `CmdApplied` an alle).
+  Die Spieler-ID kommt aus der Verbindung. Wer geht, löst `ReleaseCarried` aus.
+- `NetClient` hält eine Kopie der Simulation, die nie selbst tickt: `Tick` → `AdvanceMinutes`, `CmdApplied` →
+  `Execute`. Weicht der `Hash` ab, schickt der Client `ResyncRequest` und bekommt einen `Snapshot`.
 
-Weil jede Regel in der Simulation geprüft wird, kann ein manipulierter Client nur gültige Befehle schicken.
-Das ist der Kern des Cheat-Schutzes, ohne dass auf Spieler-PCs etwas überwacht werden muss.
+Warum das synchron bleibt: Die Simulation ist deterministisch (Zufall aus dem gespeicherten RNG-Zustand) und
+Host und Client wenden dieselben Schritte in derselben Reihenfolge an. Gleitkomma-Unterschiede zwischen Rechnern
+sind möglich; dann greift der stündliche Abgleich.
+
+Im Spiel (`Game/`): `GameRoot` hat `NetMode` (Offline, Host, Client). Auf dem Client schickt `Execute` den Befehl nur
+ab und meldet „gesendet“; die echte Rückmeldung kommt mit `OwnCommandApplied`. `NetSerializer` packt Snapshots
+(Spielstand-JSON + gzip). `NetPresence` schickt die eigene Position 10× pro Sekunde und baut die Figuren der anderen;
+`WorldController` hängt getragene Geräte an deren Hand.
+
+Cheat-Schutz: Jede Regel wird auf dem Host in der Simulation geprüft, ein Client kann also nur gültige Befehle für
+sich selbst schicken. Gegen einen manipulierten Host hilft das nicht – der Host ist die Instanz, der alle vertrauen.
+Es wird nichts auf den Rechnern der Spieler überwacht.

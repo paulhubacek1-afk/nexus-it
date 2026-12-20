@@ -7,7 +7,7 @@ Du nimmst Reparaturaufträge an, findest den Fehler, tauschst Teile, lieferst au
 
 ![Werkbank nach bestandenem Funktionstest](docs/img/werkbank.png)
 
-## Stand: Phase 8 – Konkurrenz und Weltmarkt
+## Stand: Phase 9 – NEXUS CONNECT
 
 Was jetzt im Spiel steckt:
 
@@ -54,12 +54,16 @@ Was jetzt im Spiel steckt:
   Marktanteile, starten Preisschlachten und bringen Konkurrenzprodukte. Du bietest bei öffentlichen Ausschreibungen,
   eröffnest Standorte von Linz bis London, kaufst Firmen und – wenn sie schwach genug sind – auch Konkurrenten.
   Eine Weltkarte an der Garagenwand zeigt dein Netz.
+- **NEXUS CONNECT – Koop für bis zu 4 Spieler**: Pausemenü → *Online öffnen* macht dein laufendes Spiel zum Host,
+  Mitspieler treten über *NEXUS CONNECT* im Hauptmenü bei (`IP:7777`). Alle arbeiten in derselben Firma; der Host
+  rechnet, prüft jede Aktion und speichert. Direkte Verbindung ohne Online-Dienst: im eigenen Netzwerk sofort,
+  übers Internet nur mit Portfreigabe oder VPN. Der Host ist vertrauenswürdig – spielt mit Leuten, die ihr kennt.
 - **Soundtrack**: drei eigene Musikstücke – Titelthema „Nexus Rising“, „Garage Hours“ am Tag und „Server Glow“ ab 20 Uhr –
   mit Überblendung, eigenem Lautstärkeregler (Einstellungen → Musik) und Absenken bei besonderen Momenten.
   Dazu Schritte, Tastaturtippen am Computer und ein Benachrichtigungston für neue Aufträge.
 - **Startsequenz und Animationen**: Studio-Logo-Video, „NEXUS OS“-Boot mit Glitch-Logo, animierter Titel,
   Röhrenmonitor-Terminal, einfliegendes HUD, Tageskarte, Garagentor, Funken und Staub, Notbeleuchtung.
-- Komplett **offline** spielbar. Keine Konten, keine kostenpflichtigen Dienste.
+- Einzelspieler komplett **offline** spielbar. Keine Konten, keine kostenpflichtigen Dienste – auch nicht für den Koop.
 
 ![Renovierte Garage](docs/img/garage-renoviert.png)
 
@@ -74,6 +78,12 @@ Was jetzt im Spiel steckt:
 ![Weltkarte an der Garagenwand: Zentrale, eigene Standorte und Büros der Konkurrenz](docs/img/weltkarte.png)
 
 ![Markt-Tab: Marktanteile der Konkurrenten](docs/img/markt-tab.png)
+
+![NEXUS CONNECT: Mitspieler Ben mit Namensschild, oben links die Spielerliste](docs/img/koop-host.png)
+
+![Ein Mitspieler trägt ein Gerät durch die Garage](docs/img/koop-tragen.png)
+
+![Beitreten im Hauptmenü, mit Fehlermeldung bei falscher Adresse](docs/img/nexus-connect.png)
 
 ## Steuerung
 

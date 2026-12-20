@@ -48,6 +48,7 @@ namespace NexusIT.Core
         CloseBranch,        // defId: city id
         BuyFirm,            // target: firm offer id
         AcquireRival,       // defId: rival id
+        ReleaseCarried,     // host only: target = player id that left; its carried device goes back to a shelf
     }
 
     /// <summary>
@@ -113,6 +114,7 @@ namespace NexusIT.Core
         public static Command CloseBranch(string cityId) => new Command { type = CommandType.CloseBranch, defId = cityId };
         public static Command BuyFirm(int offerId) => new Command { type = CommandType.BuyFirm, target = offerId };
         public static Command AcquireRival(string rivalId) => new Command { type = CommandType.AcquireRival, defId = rivalId };
+        public static Command ReleaseCarried(int playerId) => new Command { type = CommandType.ReleaseCarried, target = playerId };
         public static Command BuyDronePad() => new Command { type = CommandType.BuyDronePad };
         public static Command Promote(int employeeId) => new Command { type = CommandType.PromoteEmployee, target = employeeId };
     }

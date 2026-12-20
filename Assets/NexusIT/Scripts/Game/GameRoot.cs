@@ -7,6 +7,9 @@ namespace NexusIT.Game
     /// <summary>The shell's single state owner: Title -> Playing <-> Paused -> Ended.</summary>
     public enum ShellState { Title, Playing, Paused, Ended }
 
+    /// <summary>NEXUS CONNECT role of this machine.</summary>
+    public enum NetMode { Offline, Host, Client }
+
     /// <summary>
     /// Owns the running Simulation and the shell state. Every gameplay change goes through Execute(),
     /// which is the seam where a multiplayer client will forward the command to the host instead.
@@ -23,7 +26,19 @@ namespace NexusIT.Game
         public Simulation Sim { get; private set; }
         public ContentDatabase Content { get; private set; }
         public ShellState Shell { get; private set; } = ShellState.Title;
-        public int LocalPlayerId => 0;
+        public NetMode Mode { get; private set; } = NetMode.Offline;
+        public NetHost Host { get; private set; }
+        public NetClient Client { get; private set; }
+        public bool IsClient => Mode == NetMode.Client;
+        public int LocalPlayerId => Mode == NetMode.Client && Client != null ? Math.Max(0, Client.PlayerId) : 0;
+        /// <summary>Must match on host and client: game version plus protocol version.</summary>
+        public static string BuildId => Application.version + "/p" + NetProtocol.Version;
+        /// <summary>Why the last online session ended (shown in the menu), null if it ended normally.</summary>
+        public string LastNetMessage { get; set; }
+        /// <summary>True while a client swaps in a resync snapshot: views keep the player where they are.</summary>
+        public bool KeepPlayerPosition { get; private set; }
+        public event Action NetChanged;
+        readonly System.Collections.Generic.HashSet<int> _loudSeqs = new System.Collections.Generic.HashSet<int>();
 
         /// <summary>True while a full-screen panel (terminal, inventory, menus) owns the mouse.</summary>
         public bool UiCapturesInput { get; set; }
@@ -41,24 +56,61 @@ namespace NexusIT.Game
             Instance = this;
             Content = contentAsset != null ? contentAsset.Get() : DefaultContent.Build();
             NexusInput.Enable();
+            if (GetComponent<NetPresence>() == null) gameObject.AddComponent<NetPresence>();
             Application.targetFrameRate = 144;
         }
 
         void OnDestroy()
         {
+            StopHosting();
+            if (Client != null) { Client.Dispose(); Client = null; }
             if (Instance == this) Instance = null;
             Time.timeScale = 1f;
         }
 
-        void Start() => SetShell(ShellState.Title);
+        System.Collections.IEnumerator Start()
+        {
+            SetShell(ShellState.Title);
+            // Optional: "NexusIT.exe -connect 192.168.0.20:7777 -name Ben" joins a host right after the intro.
+            var args = Environment.GetCommandLineArgs();
+            string address = null, playerName = "Techniker";
+            for (int i = 0; i < args.Length - 1; i++)
+            {
+                if (args[i] == "-connect") address = args[i + 1];
+                if (args[i] == "-name") playerName = args[i + 1];
+            }
+            if (address == null) yield break;
+            while (BootSequence.Running) yield return null;
+            if (!JoinOnline(address, playerName, out var err)) Notify(err, Tone.Bad);
+        }
 
         void Update()
         {
-            if (Shell == ShellState.Playing && Sim != null)
+            double now = Time.unscaledTimeAsDouble;
+            if (Host != null) Host.Poll(now);
+            if (Client != null)
             {
-                Sim.Tick(Time.deltaTime);
+                Client.Poll(now);
+                if (Client != null && (Client.Status == NetClientStatus.Failed || Client.Status == NetClientStatus.Closed))
+                {
+                    // Still in the menu (joining failed): stay there and show why.
+                    LeaveOnline(Client.Error ?? "Verbindung zum Host verloren.", toTitle: Shell != ShellState.Title);
+                    return;
+                }
+            }
+
+            // Online the world keeps running while someone sits in the pause menu.
+            bool running = Shell == ShellState.Playing || (Shell == ShellState.Paused && Mode != NetMode.Offline);
+            if (running && Sim != null)
+            {
+                // A client never runs the clock itself: time arrives from the host with everything else.
+                if (Mode != NetMode.Client)
+                {
+                    Sim.Tick(Time.deltaTime);
+                    Host?.AfterTick();
+                }
                 if (Sim.State.company.bankrupt) { SetShell(ShellState.Ended); return; }
-                if (Sim.State.minute - _lastAutosaveMinute >= autosaveEveryGameMinutes) Autosave();
+                if (Mode != NetMode.Client && Sim.State.minute - _lastAutosaveMinute >= autosaveEveryGameMinutes) Autosave();
             }
 
             if (NexusInput.Pause.WasPressedThisFrame())
@@ -73,6 +125,9 @@ namespace NexusIT.Game
 
         public void NewGame(string companyName)
         {
+            if (IsClient) LeaveOnline(null, toTitle: false);
+            StopHosting();
+            LastNetMessage = null;
             int seed = Environment.TickCount & 0x7FFFFFFF;
             UseSim(Simulation.NewGame(Content, seed, companyName));
             SetShell(ShellState.Playing);
@@ -83,7 +138,10 @@ namespace NexusIT.Game
         {
             var state = SaveSystem.Load(slot, out error);
             if (state == null) return false;
+            if (IsClient) LeaveOnline(null, toTitle: false);
+            LastNetMessage = null;
             UseSim(new Simulation(state, Content));
+            Host?.ReplaceSim(Sim); // co-op partners get the loaded company
             SetShell(state.company.bankrupt ? ShellState.Ended : ShellState.Playing);
             return true;
         }
@@ -91,19 +149,22 @@ namespace NexusIT.Game
         public bool SaveGame(int slot, out string error)
         {
             error = "Kein laufendes Spiel.";
+            if (IsClient) { error = "Im Online-Spiel speichert nur der Host."; return false; }
             return Sim != null && SaveSystem.Save(slot, Sim.State, out error);
         }
 
         public void Autosave()
         {
-            if (Sim == null || Sim.State.company.bankrupt) return;
+            if (Sim == null || Sim.State.company.bankrupt || IsClient) return;
             _lastAutosaveMinute = Sim.State.minute;
             SaveSystem.Save(SaveSystem.AutosaveSlot, Sim.State, out _);
         }
 
         public void QuitToTitle()
         {
+            if (IsClient) { LeaveOnline(null); return; }
             if (Shell != ShellState.Ended) Autosave();
+            StopHosting();
             UseSim(null);
             SetShell(ShellState.Title);
         }
@@ -123,8 +184,9 @@ namespace NexusIT.Game
         public void SetShell(ShellState s)
         {
             Shell = s;
-            Time.timeScale = s == ShellState.Paused ? 0f : 1f;
-            AudioListener.pause = s == ShellState.Paused;
+            bool freeze = s == ShellState.Paused && Mode == NetMode.Offline;
+            Time.timeScale = freeze ? 0f : 1f;
+            AudioListener.pause = freeze;
             NexusInput.SetCursorFree(s != ShellState.Playing || UiCapturesInput);
             ShellChanged?.Invoke(s);
         }
@@ -138,14 +200,22 @@ namespace NexusIT.Game
         // ------------------------------------------------------------------ commands
 
         /// <summary>
-        /// Single entry point for player actions. Singleplayer executes locally; the multiplayer layer
-        /// (Phase 7) replaces this with a ServerRpc and the host's result.
+        /// Single entry point for player actions. Offline and on the host it runs on the local Simulation
+        /// (the host also streams it to the clients); a client only sends it and the host decides.
         /// </summary>
         public CommandResult Execute(Command cmd, bool quietSuccess = false)
         {
             if (Sim == null || Shell != ShellState.Playing) return CommandResult.Fail("Kein laufendes Spiel.");
             cmd.playerId = LocalPlayerId;
-            var r = Sim.Execute(cmd);
+            if (IsClient)
+            {
+                // The host decides. The answer comes back with OwnCommandApplied; until then this is "sent".
+                int seq = Client.SendCommand(cmd);
+                if (seq < 0) return CommandResult.Fail("Keine Verbindung zum Host.");
+                if (!quietSuccess) _loudSeqs.Add(seq);
+                return CommandResult.Ok();
+            }
+            var r = Host != null ? Host.ExecuteLocal(cmd) : Sim.Execute(cmd);
             if (!r.ok)
             {
                 Sfx.Play(SfxId.Error, 0.6f);
@@ -160,5 +230,100 @@ namespace NexusIT.Game
         }
 
         public void Notify(string message, Tone tone) => Feedback?.Invoke(message, tone);
+
+        // ------------------------------------------------------------------ NEXUS CONNECT
+
+        /// <summary>Opens the running game for co-op partners in the local network (or via port forwarding / VPN).</summary>
+        public bool StartHosting(int port, string playerName, out string error)
+        {
+            error = null;
+            if (Sim == null || IsClient) { error = "Kein eigenes Spiel geladen."; return false; }
+            if (Host != null) return true;
+            try
+            {
+                Host = new NetHost(Sim, NetSerializer.Write, playerName, BuildId, port);
+            }
+            catch (Exception e)
+            {
+                error = $"Port {port} lässt sich nicht öffnen: {e.Message}";
+                return false;
+            }
+            Host.Info += msg => Notify(msg, Tone.Neutral);
+            Mode = NetMode.Host;
+            NetChanged?.Invoke();
+            Autosave();
+            return true;
+        }
+
+        public void StopHosting()
+        {
+            if (Host == null) return;
+            Host.Dispose();
+            Host = null;
+            if (Mode == NetMode.Host) Mode = NetMode.Offline;
+            NetChanged?.Invoke();
+        }
+
+        /// <summary>Connects to a host. The game starts when the host's company arrives.</summary>
+        public bool JoinOnline(string address, string playerName, out string error)
+        {
+            error = null;
+            if (!NetClient.ParseAddress(address, out var hostName, out var port)) { error = "Adresse ungültig. Beispiel: 192.168.0.20:7777"; return false; }
+            if (Client != null) LeaveOnline(null, toTitle: false);
+            StopHosting();
+            LastNetMessage = null;
+            Client = new NetClient(Content, NetSerializer.Read, playerName, BuildId);
+            Client.SimReplaced += OnClientSim;
+            Client.OwnCommandApplied += OnOwnCommand;
+            Client.CommandRefused += (seq, reason) => { _loudSeqs.Remove(seq); Sfx.Play(SfxId.Error, 0.6f); Feedback?.Invoke(reason, Tone.Bad); };
+            Client.PlayersChanged += () => NetChanged?.Invoke();
+            Mode = NetMode.Client;
+            Client.Connect(hostName, port);
+            NetChanged?.Invoke();
+            return true;
+        }
+
+        public void LeaveOnline(string reason, bool toTitle = true)
+        {
+            if (Client == null) return;
+            Client.Dispose();
+            Client = null;
+            _loudSeqs.Clear();
+            Mode = NetMode.Offline;
+            LastNetMessage = reason;
+            if (toTitle)
+            {
+                UseSim(null);
+                SetShell(ShellState.Title);
+                if (!string.IsNullOrEmpty(reason)) Notify(reason, Tone.Bad);
+            }
+            NetChanged?.Invoke();
+        }
+
+        void OnClientSim(Simulation sim)
+        {
+            bool first = Sim == null || Shell == ShellState.Title;
+            if (!first) Debug.Log($"[NEXUS CONNECT] Resync #{Client.Resyncs} bei Minute {sim.State.minute}");
+            KeepPlayerPosition = !first;
+            UseSim(sim);
+            KeepPlayerPosition = false;
+            if (first)
+            {
+                SetShell(ShellState.Playing);
+                Notify($"Verbunden mit {sim.State.company.name}.", Tone.Good);
+            }
+        }
+
+        void OnOwnCommand(int seq, Command cmd, CommandResult r)
+        {
+            bool loud = _loudSeqs.Remove(seq);
+            if (!r.ok)
+            {
+                Sfx.Play(SfxId.Error, 0.6f);
+                Feedback?.Invoke(r.message, Tone.Bad);
+            }
+            else if (loud && !string.IsNullOrEmpty(r.message)) Feedback?.Invoke(r.message, Tone.Neutral);
+            if (Sim != null && Sim.State.company.bankrupt) SetShell(ShellState.Ended);
+        }
     }
 }

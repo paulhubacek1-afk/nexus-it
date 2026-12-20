@@ -73,13 +73,15 @@ Garagenwand zeigt das eigene Netz und die Konkurrenz.
 
 Offen für später: besuchbare Standorte, Standort-Manager als Mitarbeiter, feindliche Übernahmeversuche der Konkurrenz.
 
-## Phase 9 – NEXUS CONNECT (Multiplayer)
+## Phase 9 – NEXUS CONNECT (Multiplayer) ✅
 
-- Koop-Firma mit Freunden: Unity Lobby + Relay, Netcode for GameObjects, server-autoritativ.
-- Die Simulation läuft nur auf dem Host; Clients schicken `Command`s, der Host prüft und verteilt `SimEvent`s
-  (siehe [ARCHITECTURE.md](ARCHITECTURE.md)).
-- Lobby und Relay sind Unity-Dienste mit Kontingenten; der Einzelspieler bleibt davon unabhängig und offline.
-- Cheat-Schutz serverseitig über Befehlsprüfung, ohne invasive Überwachung der Spieler-PCs.
+Koop für bis zu 4 Spieler in einer Firma, über eine eigene kleine TCP-Verbindung ohne Online-Dienst. Der Host lässt
+als einziger die Simulation laufen; Clients schicken `Command`s und spielen Zeit und Befehle in der Reihenfolge des
+Hosts nach, mit stündlichem Prüfsummen-Abgleich. Mitspieler als Figuren mit Namensschild, getragene Geräte sichtbar.
+
+Offen für später: Lobby/Relay für Spiele übers Internet ohne Portfreigabe, verschlüsselte Verbindung, Chat,
+Animationen der Figuren, Bewegungs-Vorhersage bei hohem Ping, eigene Rollen/Rechte pro Spieler (z. B. wer Geld
+ausgeben darf).
 
 ## Bekannte offene Punkte
 
