@@ -1,0 +1,99 @@
+using System;
+
+namespace NexusIT.Core
+{
+    public enum CommandType
+    {
+        AcceptJob,
+        BuyItem,
+        ToggleCase,
+        Diagnose,
+        RemovePart,
+        InstallPart,
+        InstallOs,
+        RemoveVirus,
+        PowerTest,
+        PickUpComputer,
+        PlaceComputer,
+        SellScrap,
+        PayDebt,
+        UpgradeGarage,
+    }
+
+    /// <summary>
+    /// Every change a player makes is a Command. In singleplayer it runs straight on the local Simulation;
+    /// in multiplayer the client only sends it and the host's Simulation validates and applies it
+    /// (money, inventory, XP and jobs are never decided by the client).
+    /// Flat struct on purpose: trivially serializable for saves, replays and network messages.
+    /// </summary>
+    [Serializable]
+    public struct Command
+    {
+        public CommandType type;
+        public int playerId;
+        public int target;      // job id or computer id
+        public int itemUid;
+        public PartType slot;
+        public SpotArea area;
+        public int spot;
+        public string defId;
+
+        public static Command AcceptJob(int jobId) => new Command { type = CommandType.AcceptJob, target = jobId };
+        public static Command Buy(string defId) => new Command { type = CommandType.BuyItem, defId = defId };
+        public static Command ToggleCase(int pc) => new Command { type = CommandType.ToggleCase, target = pc };
+        public static Command Diagnose(int pc) => new Command { type = CommandType.Diagnose, target = pc };
+        public static Command RemovePart(int pc, PartType slot) => new Command { type = CommandType.RemovePart, target = pc, slot = slot };
+        public static Command InstallPart(int pc, PartType slot, int itemUid) => new Command { type = CommandType.InstallPart, target = pc, slot = slot, itemUid = itemUid };
+        public static Command InstallOs(int pc) => new Command { type = CommandType.InstallOs, target = pc };
+        public static Command RemoveVirus(int pc) => new Command { type = CommandType.RemoveVirus, target = pc };
+        public static Command PowerTest(int pc) => new Command { type = CommandType.PowerTest, target = pc };
+        public static Command PickUp(int pc) => new Command { type = CommandType.PickUpComputer, target = pc };
+        public static Command Place(int pc, SpotArea area, int spot) => new Command { type = CommandType.PlaceComputer, target = pc, area = area, spot = spot };
+        public static Command SellScrap() => new Command { type = CommandType.SellScrap };
+        public static Command PayDebt() => new Command { type = CommandType.PayDebt };
+        public static Command UpgradeGarage() => new Command { type = CommandType.UpgradeGarage };
+    }
+
+    public readonly struct CommandResult
+    {
+        public readonly bool ok;
+        public readonly string message;
+
+        CommandResult(bool ok, string message) { this.ok = ok; this.message = message; }
+
+        public static CommandResult Ok(string msg = "") => new CommandResult(true, msg);
+        public static CommandResult Fail(string msg) => new CommandResult(false, msg);
+    }
+
+    public enum SimEventType
+    {
+        Notice,
+        MoneyChanged,
+        JobOffered,
+        JobAccepted,
+        JobFinished,
+        ComputerSpawned,
+        ComputerChanged,
+        ComputerMoved,
+        ComputerRemoved,
+        InventoryChanged,
+        TestResult,
+        XpGained,
+        LevelUp,
+        RentPaid,
+        RentMissed,
+        Bankrupt,
+        GarageUpgraded,
+    }
+
+    public enum Tone { Neutral, Good, Bad, Warning }
+
+    public struct SimEvent
+    {
+        public SimEventType type;
+        public int id;
+        public long amount;
+        public string text;
+        public Tone tone;
+    }
+}

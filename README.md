@@ -1,1 +1,76 @@
-# nexus-it
+# NEXUS IT
+
+**BUILD YOUR OWN TECHNOLOGY EMPIRE** – eine IT-Wirtschaftssimulation in der Ich-Perspektive für Windows-PC (Unity 6).
+
+Du startest in einer heruntergekommenen Garage mit 250 € auf dem Konto, einem Schraubendreher und einem alten Büro-PC.
+Du nimmst Reparaturaufträge an, findest den Fehler, tauschst Teile, lieferst aus – und zahlst rechtzeitig die Miete.
+
+![Werkbank nach bestandenem Funktionstest](docs/img/werkbank.png)
+
+## Stand: Phase 1 – spielbarer Prototyp
+
+Was jetzt im Spiel steckt:
+
+- **Begehbare Garage** in der Ich-Perspektive (WASD, Maus, Shift zum Sprinten; Gamepad geht auch).
+- **Interaktion** mit allem, was man ansieht: `E` / `F` / `R`, manche Aktionen muss man halten (Fortschrittsbalken).
+- **Alter Büro-PC als Terminal**: Aufträge annehmen, Teile und Werkzeug kaufen, Finanzen ansehen, Garage renovieren.
+- **Reparaturaufträge**: Der Kunde beschreibt das Symptom. Du stellst den PC auf die Werkbank, steckst den Diagnose-Stick an,
+  schraubst die Seitenwand ab, baust defekte Teile aus und passende ein (CPU und RAM müssen zur Mainboard-Generation passen,
+  der Kühler muss vor der CPU runter), installierst das Betriebssystem neu oder entfernst Viren, drückst den Netzschalter und
+  stellst das reparierte Gerät ins Abholregal. Der Kunde zahlt, schnelle Arbeit gibt einen Expressbonus.
+- **Inventar** (`Tab`): Werkzeug und Teile; defekte Altteile verkaufst du an der Schrottkiste.
+- **Geld, Miete und Mahnwesen**: Alle 2 Tage werden 300 € Miete fällig. Wer nicht zahlen kann, bekommt
+  Zahlungserinnerung → Mahnung (+30 €) → Inkasso (+90 €) → Insolvenz (Spielende). Schulden kann man am Terminal begleichen.
+- **Sichtbarer Fortschritt**: XP und Firmenlevel, Ruf (bessere Kunden, mehr Anfragen) und als erstes Ziel die
+  **Garagen-Renovierung** (1.200 €, Level 2, Ruf 30): helleres Licht, gestrichene Wände, zweite Werkbank, Firmenlogo.
+- **Hauptmenü, Pause, Einstellungen** (Lautstärke, Maus-Empfindlichkeit), **Speichern/Laden** in 3 Slots plus Autosave.
+- Komplett **offline** spielbar. Keine Konten, keine kostenpflichtigen Dienste.
+
+![Renovierte Garage](docs/img/garage-renoviert.png)
+
+## Steuerung
+
+| Taste | Aktion |
+|---|---|
+| WASD / linker Stick | Laufen (Shift: sprinten) |
+| Maus / rechter Stick | Umsehen |
+| E / F / R | Interaktionen (stehen am Fadenkreuz) |
+| R an einem leeren Steckplatz | anderes Teil aus dem Inventar wählen |
+| Tab oder I | Inventar |
+| Esc | Pause / Terminal schließen |
+
+## Projekt öffnen und bauen
+
+- Unity **6000.3.31f1** (Unity 6.3 LTS), URP.
+- Projekt in Unity öffnen, Szene `Assets/NexusIT/Scenes/Garage.unity` starten.
+- Die Szene wird komplett aus Code erzeugt: Menü **NEXUS IT → Garage-Szene neu bauen**.
+  Ohne Editor-Fenster:
+
+  ```bash
+  unity run . -- -executeMethod NexusIT.EditorTools.NexusSceneBuilder.BuildFromCommandLine
+  ```
+
+- Windows-Build: *File → Build Profiles → Windows* oder
+
+  ```bash
+  unity build . --target StandaloneWindows64 -o Builds/Windows/NexusIT.exe
+  ```
+
+## Tests
+
+- 15 EditMode-Tests für die Spiellogik (`Assets/NexusIT/Tests/EditMode`):
+
+  ```bash
+  unity test . --mode EditMode
+  ```
+
+- Play-Tests laufen mit `PlaytestProbe` (Editor-Code): Er stellt den echten Spieler vor echte Objekte und löst
+  deren Interaktionen aus. So werden Fadenkreuz-Auswahl, Optionen und Aktionen geprüft, nur der Tastendruck selbst wird ersetzt.
+
+Was in Phase 1 wirklich getestet wurde und was nicht, steht in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+
+## Weiter lesen
+
+- [docs/ROADMAP.md](docs/ROADMAP.md) – Phasen 1 bis 9
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) – Aufbau, Erweiterung, Multiplayer-Vorbereitung
+- [docs/CHANGELOG.md](docs/CHANGELOG.md) – Änderungen und Testprotokoll

@@ -1,0 +1,289 @@
+using System;
+using System.Collections;
+using NexusIT.Core;
+using NexusIT.UI;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace NexusIT.Game
+{
+    /// <summary>Title, pause, save/load slots, settings and the end (insolvency) screen. All screens cross a 0.3 s fade.</summary>
+    public class MenuUI : MonoBehaviour
+    {
+        Canvas _canvas;
+        Image _fade;
+        RectTransform _title, _pause, _slots, _settings, _ended, _newGame;
+        TextMeshProUGUI _prompt, _slotsTitle, _endStats;
+        RectTransform _slotList;
+        TMP_InputField _companyInput;
+        Button _continueBtn;
+        bool _slotsForSave;
+        RectTransform _returnTo;
+
+        void Awake() => Build();
+
+        void OnEnable()
+        {
+            if (GameRoot.Instance != null) GameRoot.Instance.ShellChanged += OnShell;
+        }
+
+        void OnDisable()
+        {
+            if (GameRoot.Instance != null) GameRoot.Instance.ShellChanged -= OnShell;
+        }
+
+        void Build()
+        {
+            _canvas = UiKit.CreateCanvas("Menus", 30);
+            _canvas.transform.SetParent(transform, false);
+            var root = _canvas.transform;
+
+            // ---------------- Title: game name at ~60 % height over the live garage
+            _title = Screen(root, "Title", 0.25f);
+            var name = UiKit.Label(_title, "Name", "NEXUS IT", 150, Palette.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
+            name.rectTransform.Anchor(new Vector2(0.5f, 0.6f), new Vector2(0.5f, 0.6f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1400, 180));
+            name.characterSpacing = 18f;
+            name.outlineWidth = 0.18f;
+            name.outlineColor = Palette.Shadow;
+            var tag = UiKit.Label(_title, "Tagline", "BUILD YOUR OWN TECHNOLOGY EMPIRE", 26, Palette.Text, TextAlignmentOptions.Center, FontStyles.Bold);
+            tag.rectTransform.Anchor(new Vector2(0.5f, 0.6f), new Vector2(0.5f, 0.6f), new Vector2(0.5f, 0.5f), new Vector2(0, -104), new Vector2(1200, 40));
+            tag.characterSpacing = 14f;
+            tag.alpha = 0.8f;
+
+            var buttons = UiKit.Rect(_title, "Buttons");
+            buttons.Anchor(new Vector2(0.5f, 0.38f), new Vector2(0.5f, 0.38f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(380, 360));
+            UiKit.VList(buttons, 12, 0, TextAnchor.UpperCenter);
+            _continueBtn = UiKit.Button(buttons, "Fortsetzen", ContinueLatest, 380, 58, accent: true);
+            UiKit.Button(buttons, "Neues Spiel", () => Show(_newGame), 380, 58);
+            UiKit.Button(buttons, "Spielstand laden", () => OpenSlots(false, _title), 380, 58);
+            UiKit.Button(buttons, "Einstellungen", () => OpenSettings(_title), 380, 58);
+            UiKit.Button(buttons, "Beenden", Quit, 380, 58);
+            _prompt = UiKit.Label(_title, "Version", "Prototyp · Phase 1 · Garage", 16, Palette.TextDim, TextAlignmentOptions.Center);
+            _prompt.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(800, 30));
+
+            // ---------------- New game: company name
+            _newGame = Screen(root, "NewGame", 0.75f);
+            var ngBox = Box(_newGame, new Vector2(760, 360), "NEUES UNTERNEHMEN");
+            var hint = UiKit.Label(ngBox, "Hint", "Wie heißt deine Firma? Du startest in einer heruntergekommenen Garage mit 250 € und ohne Kunden.", 20, Palette.TextDim);
+            UiKit.Size(hint, -1, 60);
+            _companyInput = Input(ngBox, "Garagen-IT");
+            var ngRow = UiKit.Rect(ngBox, "Row");
+            UiKit.HList(ngRow, 16, 0, TextAnchor.MiddleCenter);
+            UiKit.Size(ngRow, -1, 60);
+            UiKit.Button(ngRow, "Zurück", () => Show(_title), 220);
+            UiKit.Button(ngRow, "Garage aufsperren", StartNew, 300, 56, accent: true);
+
+            // ---------------- Pause
+            _pause = Screen(root, "Pause", 0.7f);
+            var pBox = Box(_pause, new Vector2(460, 470), "PAUSE");
+            UiKit.Button(pBox, "Weiter", () => GameRoot.Instance.SetShell(ShellState.Playing), 380, 56, accent: true);
+            UiKit.Button(pBox, "Speichern", () => OpenSlots(true, _pause), 380, 56);
+            UiKit.Button(pBox, "Laden", () => OpenSlots(false, _pause), 380, 56);
+            UiKit.Button(pBox, "Einstellungen", () => OpenSettings(_pause), 380, 56);
+            UiKit.Button(pBox, "Hauptmenü", () => FadeThen(() => GameRoot.Instance.QuitToTitle()), 380, 56);
+
+            // ---------------- Slots
+            _slots = Screen(root, "Slots", 0.8f);
+            var sBox = Box(_slots, new Vector2(820, 560), "");
+            _slotsTitle = sBox.GetChild(0).GetComponent<TextMeshProUGUI>();
+            _slotList = UiKit.Rect(sBox, "List");
+            UiKit.VList(_slotList, 10);
+            UiKit.Size(_slotList, -1, 360);
+            UiKit.Button(sBox, "Zurück", () => Show(_returnTo), 380, 52);
+
+            // ---------------- Settings
+            _settings = Screen(root, "Settings", 0.8f);
+            var setBox = Box(_settings, new Vector2(760, 400), "EINSTELLUNGEN");
+            UiKit.Slider(setBox, "Effekte", Sfx.SfxVolume, v => Sfx.SetVolumes(v, Sfx.AmbienceVolume));
+            UiKit.Slider(setBox, "Atmosphäre", Sfx.AmbienceVolume, v => Sfx.SetVolumes(Sfx.SfxVolume, v));
+            UiKit.Slider(setBox, "Mausempfindlichkeit", Mathf.InverseLerp(0.02f, 0.3f, FirstPersonController.MouseSensitivity),
+                v => FirstPersonController.SetSensitivity(Mathf.Lerp(0.02f, 0.3f, v)));
+            UiKit.Button(setBox, "Fertig", () => { PlayerPrefs.Save(); Show(_returnTo); }, 380, 52, accent: true);
+
+            // ---------------- Ended (insolvency)
+            _ended = Screen(root, "Ended", 0.85f);
+            var eTitle = UiKit.Label(_ended, "Title", "INSOLVENZ", 120, Palette.Warning, TextAlignmentOptions.Center, FontStyles.Bold);
+            eTitle.rectTransform.Anchor(new Vector2(0.5f, 0.66f), new Vector2(0.5f, 0.66f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1400, 150));
+            eTitle.characterSpacing = 16f;
+            eTitle.outlineWidth = 0.18f;
+            eTitle.outlineColor = Palette.Shadow;
+            _endStats = UiKit.Label(_ended, "Stats", "", 24, Palette.Text, TextAlignmentOptions.Center);
+            _endStats.rectTransform.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -10), new Vector2(1100, 160));
+            var eRow = UiKit.Rect(_ended, "Row");
+            eRow.Anchor(new Vector2(0.5f, 0.3f), new Vector2(0.5f, 0.3f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 60));
+            UiKit.HList(eRow, 20, 0, TextAnchor.MiddleCenter);
+            UiKit.Button(eRow, "Neu anfangen", () => Show(_newGame), 320, 58, accent: true);
+            UiKit.Button(eRow, "Hauptmenü", () => FadeThen(() => GameRoot.Instance.QuitToTitle()), 320, 58);
+
+            // ---------------- Fade overlay (palette shadow, never pure black)
+            _fade = UiKit.Panel(root, "Fade", new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0f), rounded: false);
+            _fade.rectTransform.Stretch();
+            _fade.raycastTarget = false;
+
+            HideAll();
+        }
+
+        RectTransform Screen(Transform root, string name, float scrim)
+        {
+            var bg = UiKit.Panel(root, name, new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, scrim), rounded: false);
+            bg.rectTransform.Stretch();
+            return bg.rectTransform;
+        }
+
+        RectTransform Box(RectTransform screen, Vector2 size, string title)
+        {
+            var box = UiKit.Panel(screen, "Box", Palette.PanelBg);
+            box.rectTransform.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, size);
+            UiKit.Border(box, Palette.PanelLine, 2f);
+            var v = UiKit.VList(box.rectTransform, 14, 32, TextAnchor.UpperCenter);
+            v.childForceExpandWidth = true;
+            var t = UiKit.Label(box.transform, "Title", title, 34, Palette.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
+            UiKit.Size(t, -1, 52);
+            return box.rectTransform;
+        }
+
+        TMP_InputField Input(Transform parent, string value)
+        {
+            var bg = UiKit.Panel(parent, "Input", new Color(1, 1, 1, 0.08f));
+            UiKit.Size(bg, -1, 60);
+            var area = UiKit.Rect(bg.transform, "TextArea").Stretch(14);
+            area.gameObject.AddComponent<RectMask2D>();
+            var text = UiKit.Label(area, "Text", "", 26, Palette.Text, TextAlignmentOptions.MidlineLeft);
+            text.rectTransform.Stretch();
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            var field = bg.gameObject.AddComponent<TMP_InputField>();
+            field.textViewport = area;
+            field.textComponent = text;
+            field.characterLimit = 28;
+            field.text = value;
+            field.caretColor = Palette.Accent;
+            field.selectionColor = new Color(Palette.Accent.r, Palette.Accent.g, Palette.Accent.b, 0.35f);
+            return field;
+        }
+
+        // ------------------------------------------------------------------ flow
+
+        void OnShell(ShellState s)
+        {
+            switch (s)
+            {
+                case ShellState.Title:
+                    _continueBtn.gameObject.SetActive(SaveSystem.AnyExists());
+                    Show(_title);
+                    break;
+                case ShellState.Playing:
+                    HideAll();
+                    break;
+                case ShellState.Paused:
+                    Show(_pause);
+                    break;
+                case ShellState.Ended:
+                    var st = GameRoot.Instance.Sim?.State;
+                    if (st != null)
+                        _endStats.text = $"{st.company.name} hat nach {st.Day} Tagen aufgegeben.\nOffene Schulden: {Money.Format(st.company.debtCents)} · Aufträge erledigt: {st.stats.jobsDelivered} · Level {st.company.level}\n" +
+                                         $"<color={Palette.Rich(Palette.TextDim)}>Tipp: Miete im Blick behalten, Altteile verkaufen, nur Aufträge annehmen, die du schaffst.</color>";
+                    Show(_ended);
+                    Sfx.Play(SfxId.Door, 1f, 0f);
+                    break;
+            }
+        }
+
+        void HideAll()
+        {
+            foreach (var s in new[] { _title, _pause, _slots, _settings, _ended, _newGame }) s.gameObject.SetActive(false);
+        }
+
+        void Show(RectTransform screen)
+        {
+            HideAll();
+            if (screen == null) return;
+            screen.gameObject.SetActive(true);
+            var group = screen.GetComponent<CanvasGroup>() ?? screen.gameObject.AddComponent<CanvasGroup>();
+            StartCoroutine(Ease.Tween(0.3f, k => { if (group) group.alpha = k; }, Ease.OutCubic));
+        }
+
+        void FadeThen(Action action) => StartCoroutine(FadeRoutine(action));
+
+        IEnumerator FadeRoutine(Action action)
+        {
+            var c = Palette.Shadow;
+            yield return Ease.Tween(0.3f, k => _fade.color = new Color(c.r, c.g, c.b, k), Ease.OutCubic);
+            action?.Invoke();
+            yield return Ease.Tween(0.3f, k => _fade.color = new Color(c.r, c.g, c.b, 1f - k), Ease.OutCubic);
+        }
+
+        void StartNew()
+        {
+            string name = _companyInput.text;
+            FadeThen(() => GameRoot.Instance.NewGame(name));
+        }
+
+        void ContinueLatest()
+        {
+            int slot = SaveSystem.MostRecentSlot();
+            if (slot < 0) return;
+            FadeThen(() =>
+            {
+                if (!GameRoot.Instance.LoadGame(slot, out var err)) GameRoot.Instance.Notify(err, Tone.Bad);
+            });
+        }
+
+        void OpenSettings(RectTransform returnTo)
+        {
+            _returnTo = returnTo;
+            Show(_settings);
+        }
+
+        void OpenSlots(bool forSave, RectTransform returnTo)
+        {
+            _slotsForSave = forSave;
+            _returnTo = returnTo;
+            _slotsTitle.text = forSave ? "SPIELSTAND SPEICHERN" : "SPIELSTAND LADEN";
+            RebuildSlots();
+            Show(_slots);
+        }
+
+        void RebuildSlots()
+        {
+            UiKit.Clear(_slotList);
+            for (int i = forSaveStart(); i < SaveSystem.SlotCount; i++)
+            {
+                var info = SaveSystem.Info(i);
+                string label = (i == SaveSystem.AutosaveSlot ? "Autosave" : $"Slot {i}") + "  ·  " +
+                               (info.exists ? $"{info.company} · Tag {info.day} · {Money.Format(info.moneyCents)} · Lv {info.level} · {info.savedAt.ToLocalTime():dd.MM. HH:mm}" : "leer");
+                int slot = i;
+                var b = UiKit.Button(_slotList, label, () => OnSlot(slot), 740, 60);
+                b.GetComponentInChildren<TextMeshProUGUI>().alignment = TextAlignmentOptions.MidlineLeft;
+                b.GetComponentInChildren<TextMeshProUGUI>().fontSize = 21;
+                b.interactable = _slotsForSave || info.exists;
+            }
+
+            int forSaveStart() => _slotsForSave ? 1 : 0; // the autosave slot can't be overwritten by hand
+        }
+
+        void OnSlot(int slot)
+        {
+            var root = GameRoot.Instance;
+            if (_slotsForSave)
+            {
+                if (root.SaveGame(slot, out var err)) { Sfx.Play(SfxId.Confirm); RebuildSlots(); }
+                else { Sfx.Play(SfxId.Error); Debug.LogWarning(err); }
+                return;
+            }
+            FadeThen(() =>
+            {
+                if (!root.LoadGame(slot, out var err)) { root.Notify(err, Tone.Bad); Show(_returnTo); }
+            });
+        }
+
+        void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+    }
+}

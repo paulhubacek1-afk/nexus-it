@@ -1,0 +1,315 @@
+using System.Collections.Generic;
+using NexusIT.Core;
+using NexusIT.UI;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace NexusIT.Game
+{
+    /// <summary>
+    /// The screen of the old office PC in the garage: job board, parts shop and company/finances.
+    /// It is a tool used inside the world (opened at the desk), not a replacement for the world.
+    /// </summary>
+    public class TerminalUI : MonoBehaviour
+    {
+        public static TerminalUI Instance { get; private set; }
+
+        enum Tab { Jobs, Shop, Company }
+
+        Canvas _canvas;
+        RectTransform _content;
+        TextMeshProUGUI _header;
+        readonly Dictionary<Tab, Button> _tabButtons = new Dictionary<Tab, Button>();
+        Tab _tab = Tab.Jobs;
+        bool _open;
+        bool _dirty;
+        float _refreshTimer;
+
+        public bool IsOpen => _open;
+
+        void Awake()
+        {
+            Instance = this;
+            Build();
+            _canvas.gameObject.SetActive(false);
+        }
+
+        void OnEnable()
+        {
+            if (GameRoot.Instance != null) GameRoot.Instance.SimEvent += OnSimEvent;
+        }
+
+        void OnDisable()
+        {
+            if (GameRoot.Instance != null) GameRoot.Instance.SimEvent -= OnSimEvent;
+        }
+
+        void OnSimEvent(SimEvent e) => _dirty = true;
+
+        void Build()
+        {
+            _canvas = UiKit.CreateCanvas("Terminal", 20);
+            _canvas.transform.SetParent(transform, false);
+            var dim = UiKit.Panel(_canvas.transform, "Dim", new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0.7f), rounded: false);
+            dim.rectTransform.Stretch();
+
+            var win = UiKit.Panel(_canvas.transform, "Window", new Color(0.06f, 0.075f, 0.09f, 0.98f));
+            win.rectTransform.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1380, 860));
+            UiKit.Border(win, Palette.PanelLine, 2f);
+
+            _header = UiKit.Label(win.transform, "Header", "", 22, Palette.Accent, TextAlignmentOptions.Left, FontStyles.Bold);
+            _header.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(32, -22), new Vector2(-64, 32));
+
+            var tabs = UiKit.Rect(win.transform, "Tabs");
+            tabs.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(32, -70), new Vector2(-64, 56));
+            UiKit.HList(tabs, 12);
+            _tabButtons[Tab.Jobs] = UiKit.Button(tabs, "Aufträge", () => Show(Tab.Jobs), 240);
+            _tabButtons[Tab.Shop] = UiKit.Button(tabs, "Teilehandel", () => Show(Tab.Shop), 240);
+            _tabButtons[Tab.Company] = UiKit.Button(tabs, "Firma & Finanzen", () => Show(Tab.Company), 280);
+            var spacer = UiKit.Rect(tabs, "Spacer");
+            UiKit.Size(spacer, -1, 10, 1);
+            UiKit.Button(tabs, "Schließen [ESC]", Close, 240);
+
+            var scrollHost = UiKit.Rect(win.transform, "Body");
+            scrollHost.Anchor(new Vector2(0, 0), new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(-64, -190));
+            _content = UiKit.ScrollList(scrollHost, "Scroll", 10);
+            ((RectTransform)_content.parent.parent).Stretch();
+        }
+
+        public void Open()
+        {
+            var root = GameRoot.Instance;
+            if (root == null || root.Sim == null || root.Shell != ShellState.Playing) return;
+            _open = true;
+            root.UiCapturesInput = true;
+            NexusInput.SetCursorFree(true);
+            _canvas.gameObject.SetActive(true);
+            Show(_tab);
+        }
+
+        public void Close()
+        {
+            if (!_open) return;
+            _open = false;
+            _canvas.gameObject.SetActive(false);
+            var root = GameRoot.Instance;
+            if (root != null)
+            {
+                root.UiCapturesInput = false;
+                NexusInput.SetCursorFree(root.Shell != ShellState.Playing);
+            }
+        }
+
+        void Update()
+        {
+            if (!_open) return;
+            var root = GameRoot.Instance;
+            if (root == null || root.Sim == null || root.Shell != ShellState.Playing) { Close(); return; }
+            if (NexusInput.Pause.WasPressedThisFrame()) { Close(); return; }
+
+            var s = root.Sim.State;
+            _header.text = $"NEXUS OS 0.1  ·  {s.company.name}  ·  Tag {s.Day}, {s.HourOfDay:00}:{s.MinuteOfHour:00}  ·  Konto {Money.Format(s.company.moneyCents)}";
+            _refreshTimer -= Time.unscaledDeltaTime;
+            if (_dirty || _refreshTimer <= 0f) Show(_tab);
+        }
+
+        void Show(Tab tab)
+        {
+            _tab = tab;
+            _dirty = false;
+            _refreshTimer = 5f; // deadlines and timers tick down
+            foreach (var kv in _tabButtons)
+                kv.Value.GetComponent<Image>().color = kv.Key == tab ? new Color(Palette.Accent.r, Palette.Accent.g, Palette.Accent.b, 0.35f) : new Color(1, 1, 1, 0.07f);
+            UiKit.Clear(_content);
+            var sim = GameRoot.Instance.Sim;
+            switch (tab)
+            {
+                case Tab.Jobs: BuildJobs(sim); break;
+                case Tab.Shop: BuildShop(sim); break;
+                case Tab.Company: BuildCompany(sim); break;
+            }
+        }
+
+        // ------------------------------------------------------------------ rows
+
+        RectTransform Row(float height)
+        {
+            var bg = UiKit.Panel(_content, "Row", new Color(1, 1, 1, 0.045f));
+            UiKit.Size(bg, -1, height);
+            var rt = bg.rectTransform;
+            UiKit.HList(rt, 18, 16).childForceExpandHeight = true;
+            return rt;
+        }
+
+        TextMeshProUGUI Text(Transform parent, string text, float size, Color color, float width = -1, float flex = -1)
+        {
+            var t = UiKit.Label(parent, "T", text, size, color);
+            t.alignment = TextAlignmentOptions.MidlineLeft;
+            UiKit.Size(t, width, -1, flex);
+            return t;
+        }
+
+        void Section(string title)
+        {
+            var t = UiKit.Label(_content, "Section", title, 24, Palette.Accent, TextAlignmentOptions.BottomLeft, FontStyles.Bold | FontStyles.UpperCase);
+            UiKit.Size(t, -1, 46);
+        }
+
+        void Note(string text)
+        {
+            var t = UiKit.Label(_content, "Note", text, 19, Palette.TextDim);
+            UiKit.Size(t, -1, Mathf.Max(30, t.GetPreferredValues(text, 1250, 0).y + 6));
+        }
+
+        void BuildJobs(Simulation sim)
+        {
+            var s = sim.State;
+            Section("Neue Anfragen");
+            int offers = 0;
+            foreach (var j in s.jobs)
+            {
+                if (j.status != JobStatus.Offered) continue;
+                offers++;
+                var model = sim.Content.Model(j.modelId);
+                var row = Row(118);
+                Text(row, $"<b>{j.customer}</b>\n<color={Palette.Rich(Palette.TextDim)}>{model?.name}</color>\n<size=16>{Difficulty(j.difficulty)}</size>", 20, Palette.Text, 300);
+                Text(row, $"<i>{j.symptom}</i>", 19, Palette.Text, -1, 1);
+                Text(row, $"<color={Palette.Rich(Palette.Money)}><b>{Money.Format(j.budgetCents)}</b></color>\n<size=16>+{j.xpReward} XP\nläuft ab in {Hud.FormatDuration(j.offeredUntilMinute - s.minute)}</size>", 20, Palette.Text, 210);
+                int id = j.id;
+                UiKit.Button(row, "Annehmen", () =>
+                {
+                    var r = GameRoot.Instance.Execute(Command.AcceptJob(id));
+                    if (r.ok) Sfx.Play(SfxId.Confirm);
+                    Show(Tab.Jobs);
+                }, 180, 56, accent: true);
+            }
+            if (offers == 0) Note("Gerade keine Anfragen. Neue Kunden melden sich laufend – ein besserer Ruf bringt mehr Anfragen.");
+
+            Section("Laufende Aufträge");
+            int running = 0;
+            foreach (var j in s.jobs)
+            {
+                if (j.status != JobStatus.Accepted && j.status != JobStatus.Repaired) continue;
+                running++;
+                var pc = s.Computer(j.computerId);
+                string where = pc == null ? "?" : pc.area == SpotArea.Intake ? "im Eingangsregal" : pc.area == SpotArea.Workbench ? "auf der Werkbank" : pc.area == SpotArea.Carried ? "wird getragen" : "im Abholregal";
+                string status = j.status == JobStatus.Repaired
+                    ? $"<color={Palette.Rich(Palette.Money)}>Repariert – ins Abholregal stellen</color>"
+                    : "In Arbeit";
+                long left = j.deadlineMinute - s.minute;
+                var row = Row(92);
+                Text(row, $"<b>{j.customer}</b>\n<color={Palette.Rich(Palette.TextDim)}>{sim.Content.Model(j.modelId)?.name}</color>", 20, Palette.Text, 300);
+                Text(row, $"{status}\n<color={Palette.Rich(Palette.TextDim)}>Gerät {where} · Kundenangabe: {j.symptom}</color>", 18, Palette.Text, -1, 1);
+                Text(row, $"Frist\n<color={(left < 120 ? Palette.Rich(Palette.Warning) : Palette.Rich(Palette.Text))}><b>{Hud.FormatDuration(left)}</b></color>", 20, Palette.Text, 200);
+            }
+            if (running == 0) Note("Keine laufenden Aufträge. Nimm oben eine Anfrage an – das Gerät landet im Eingangsregal neben dem Tor.");
+
+            Section("So funktioniert's");
+            Note("1. Auftrag annehmen  2. PC aus dem Eingangsregal zur Werkbank tragen  3. Diagnose-Stick [F], Seitenwand [E], defekte Teile ausbauen und neue einbauen  " +
+                 "4. Software an der Werkbank-Tastatur  5. Netzschalter: Funktionstest  6. Ins Abholregal stellen – der Kunde zahlt. Schnelle Arbeit gibt Bonus und Ruf.");
+        }
+
+        static string Difficulty(int d) => d <= 1 ? "Schwierigkeit: leicht" : d == 2 ? "Schwierigkeit: mittel" : "Schwierigkeit: schwer";
+
+        void BuildShop(Simulation sim)
+        {
+            var s = sim.State;
+            Section("Werkzeug");
+            foreach (var t in sim.Content.tools)
+            {
+                bool owned = sim.HasTool(t.kind);
+                var row = Row(70);
+                Text(row, $"<b>{t.name}</b>", 20, Palette.Text, 320);
+                Text(row, t.description, 18, Palette.TextDim, -1, 1);
+                Text(row, Money.Format(t.priceCents), 20, Palette.Money, 140);
+                string id = t.id;
+                var b = UiKit.Button(row, owned ? "Vorhanden" : "Kaufen", () => { Buy(id); }, 180, 48, accent: !owned);
+                b.interactable = !owned;
+            }
+
+            foreach (PartType type in System.Enum.GetValues(typeof(PartType)))
+            {
+                Section(PartTypeNames.German(type));
+                foreach (var p in sim.Content.parts)
+                {
+                    if (p.type != type) continue;
+                    int have = 0;
+                    foreach (var i in s.inventory) if (i.defId == p.id && !i.defective) have++;
+                    var row = Row(62);
+                    Text(row, $"<b>{p.name}</b>", 20, Palette.Text, -1, 1);
+                    string gen = type == PartType.Cpu || type == PartType.Ram ? $"Generation {p.tier} (muss zum Mainboard passen)" : $"Klasse {p.tier}";
+                    Text(row, gen, 17, Palette.TextDim, 360);
+                    Text(row, have > 0 ? $"im Lager: {have}" : "", 17, Palette.Accent, 130);
+                    Text(row, Money.Format(p.priceCents), 20, Palette.Money, 110);
+                    string id = p.id;
+                    var b = UiKit.Button(row, "Kaufen", () => Buy(id), 150, 44, accent: true);
+                    b.interactable = s.company.moneyCents >= p.priceCents;
+                }
+            }
+        }
+
+        void Buy(string defId)
+        {
+            var r = GameRoot.Instance.Execute(Command.Buy(defId));
+            if (r.ok) Sfx.Play(SfxId.Confirm);
+            Show(Tab.Shop);
+        }
+
+        void BuildCompany(Simulation sim)
+        {
+            var s = sim.State;
+            var c = s.company;
+            Section("Finanzen");
+            var row = Row(150);
+            Text(row, $"Kontostand\n<size=40><b><color={Palette.Rich(c.moneyCents >= 0 ? Palette.Money : Palette.Warning)}>{Money.Format(c.moneyCents)}</color></b></size>", 20, Palette.Text, 360);
+            string dunning = c.dunningStage switch
+            {
+                0 => "keine",
+                1 => "Zahlungserinnerung",
+                2 => "Mahnung",
+                3 => "Inkasso – nächste Stufe Insolvenz!",
+                _ => "Insolvenz",
+            };
+            Text(row, $"Garagenmiete: {Money.Format(c.rentCents)} alle {Balance.RentIntervalDays} Tage, nächste Abbuchung in {Hud.FormatDuration(c.nextRentMinute - s.minute)}\n" +
+                      $"Offene Schulden: <color={Palette.Rich(c.debtCents > 0 ? Palette.Warning : Palette.Text)}>{Money.Format(c.debtCents)}</color>   ·   Mahnstufe: {dunning}\n" +
+                      $"Verdient: {Money.Format(s.stats.earnedCents)}   ·   Ausgegeben: {Money.Format(s.stats.spentCents)}", 19, Palette.Text, -1, 1);
+            var pay = UiKit.Button(row, "Schulden begleichen", () =>
+            {
+                GameRoot.Instance.Execute(Command.PayDebt());
+                Show(Tab.Company);
+            }, 260, 56, accent: c.debtCents > 0);
+            pay.interactable = c.debtCents > 0;
+
+            Section("Ausbau");
+            var up = Row(130);
+            bool done = c.garageLevel >= 2;
+            string req(bool ok, string t) => $"<color={Palette.Rich(ok ? Palette.Money : Palette.Warning)}>{(ok ? "■" : "□")} {t}</color>";
+            Text(up, done
+                ? "<b>Renovierte Garage</b>\nNeues LED-Licht, frisch gestrichene Wände und eine zweite Werkbank. Nächste Stufe: kleines Büro (Phase 3)."
+                : "<b>Garage renovieren</b>\nNeues LED-Licht statt der flackernden Glühbirne, frische Wände und eine zweite Werkbank.\n" +
+                  $"{req(c.moneyCents >= Balance.GarageUpgradeCostCents, Money.Format(Balance.GarageUpgradeCostCents))}   " +
+                  $"{req(c.level >= Balance.GarageUpgradeMinLevel, "Firmenlevel " + Balance.GarageUpgradeMinLevel)}   " +
+                  $"{req(c.reputation >= Balance.GarageUpgradeMinReputation, "Ruf " + Balance.GarageUpgradeMinReputation)}   " +
+                  $"{req(c.debtCents == 0, "keine Schulden")}", 19, Palette.Text, -1, 1);
+            var upBtn = UiKit.Button(up, done ? "Erledigt" : "Renovieren", () =>
+            {
+                var r = GameRoot.Instance.Execute(Command.UpgradeGarage());
+                if (r.ok) Close();
+                else Show(Tab.Company);
+            }, 220, 56, accent: !done);
+            upBtn.interactable = !done;
+
+            Section("Statistik");
+            Note($"Firmenlevel {c.level} · {c.xp} XP · Ruf {c.reputation}/100 · Aufträge erledigt: {s.stats.jobsDelivered} · verpasst: {s.stats.jobsFailed} · Teile getauscht: {s.stats.partsSwapped}");
+
+            Section("Kontobewegungen & Ereignisse");
+            for (int i = s.log.Count - 1, n = 0; i >= 0 && n < 14; i--, n++)
+            {
+                var e = s.log[i];
+                long day = e.minute / (24 * 60) + 1;
+                Note($"Tag {day}, {e.minute / 60 % 24:00}:{e.minute % 60:00}  –  {e.text}");
+            }
+        }
+    }
+}

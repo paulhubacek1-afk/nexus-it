@@ -1,0 +1,61 @@
+using System.Collections.Generic;
+
+namespace NexusIT.Core
+{
+    /// <summary>Baseline content for the garage phase. The Unity ContentDatabaseAsset is seeded from this.</summary>
+    public static class DefaultContent
+    {
+        static PartDef P(string id, string name, PartType type, int tier, long euro, long scrapEuro) =>
+            new PartDef { id = id, name = name, type = type, tier = tier, priceCents = euro * 100, scrapCents = scrapEuro * 100 };
+
+        public static ContentDatabase Build()
+        {
+            var c = new ContentDatabase();
+            c.parts.AddRange(new[]
+            {
+                P("psu_300", "Netzteil 300 W (gebraucht)", PartType.Psu, 1, 25, 3),
+                P("psu_500", "Netzteil 500 W Bronze", PartType.Psu, 2, 55, 5),
+                P("cpu_t1", "CPU Core 2 Duo (Sockel 775)", PartType.Cpu, 1, 30, 4),
+                P("cpu_t2", "CPU Core i5-4570 (Sockel 1150)", PartType.Cpu, 2, 70, 8),
+                P("cpu_t3", "CPU Ryzen 5 3600 (AM4)", PartType.Cpu, 3, 120, 12),
+                P("ram_t1", "RAM DDR2 2 GB", PartType.Ram, 1, 12, 2),
+                P("ram_t2", "RAM DDR3 8 GB", PartType.Ram, 2, 28, 3),
+                P("ram_t3", "RAM DDR4 16 GB", PartType.Ram, 3, 55, 5),
+                P("cool_basic", "Boxed-Kühler", PartType.Cooler, 1, 12, 1),
+                P("cool_tower", "Tower-Kühler 120 mm", PartType.Cooler, 2, 35, 3),
+                P("gpu_t1", "Grafikkarte GT 210", PartType.Gpu, 1, 25, 3),
+                P("gpu_t2", "Grafikkarte GTX 960", PartType.Gpu, 2, 80, 9),
+                P("gpu_t3", "Grafikkarte RX 6600", PartType.Gpu, 3, 190, 18),
+                P("hdd_250", "HDD 250 GB", PartType.Storage, 1, 18, 2),
+                P("ssd_500", "SSD 500 GB", PartType.Storage, 2, 45, 4),
+            });
+
+            c.tools.AddRange(new[]
+            {
+                new ToolDef { id = "tool_screwdriver", name = "Schraubendreher-Set", kind = ToolKind.Screwdriver, priceCents = 1500,
+                    description = "Zum Öffnen von Gehäusen und Tauschen von Teilen." },
+                new ToolDef { id = "tool_diag", name = "Diagnose-Stick", kind = ToolKind.DiagnosticStick, priceCents = 3000,
+                    description = "Prüft alle Komponenten und das Betriebssystem." },
+                new ToolDef { id = "tool_install_usb", name = "Installations-USB", kind = ToolKind.InstallUsb, priceCents = 2000,
+                    description = "Installiert das Betriebssystem neu (benötigt intakte Festplatte)." },
+                new ToolDef { id = "tool_av_usb", name = "Antivirus-USB", kind = ToolKind.AntivirusUsb, priceCents = 4000,
+                    description = "Entfernt Schadsoftware ohne Neuinstallation." },
+            });
+
+            c.models.Add(Model("pc_office_old", "Büro-PC 'Medion' (2008)", 1, 1, "psu_300", "cpu_t1", "ram_t1", "cool_basic", "gpu_t1", "hdd_250"));
+            c.models.Add(Model("pc_family", "Familien-PC 'Aldi Spezial'", 2, 1, "psu_300", "cpu_t2", "ram_t2", "cool_basic", "gpu_t1", "hdd_250"));
+            c.models.Add(Model("pc_gamer_old", "Gaming-PC 'Midnight'", 2, 2, "psu_500", "cpu_t2", "ram_t2", "cool_tower", "gpu_t2", "ssd_500"));
+            c.models.Add(Model("pc_gamer_new", "Gaming-PC 'Vortex'", 3, 3, "psu_500", "cpu_t3", "ram_t3", "cool_tower", "gpu_t3", "ssd_500"));
+
+            c.customerNames.AddRange(new[]
+            {
+                "Frau Huber", "Herr Gruber", "Familie Wagner", "Bäckerei Steiner", "Herr Pichler", "Frau Moser",
+                "Fahrschule Lang", "Herr Berger", "Frau Hofer", "Tischlerei Eder", "Student Leitner", "Oma Fuchs",
+            });
+            return c;
+        }
+
+        static ComputerModel Model(string id, string name, int tier, int minLevel, params string[] parts) =>
+            new ComputerModel { id = id, name = name, boardTier = tier, minCompanyLevel = minLevel, partIds = new List<string>(parts) };
+    }
+}

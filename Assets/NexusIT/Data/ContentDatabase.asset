@@ -1,0 +1,185 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8cb1c86ba881a35d297d2695174aa14c, type: 3}
+  m_Name: ContentDatabase
+  m_EditorClassIdentifier: NexusIT.Game::NexusIT.Game.ContentDatabaseAsset
+  content:
+    parts:
+    - id: psu_300
+      name: Netzteil 300 W (gebraucht)
+      type: 0
+      tier: 1
+      priceCents: 2500
+      scrapCents: 300
+    - id: psu_500
+      name: Netzteil 500 W Bronze
+      type: 0
+      tier: 2
+      priceCents: 5500
+      scrapCents: 500
+    - id: cpu_t1
+      name: CPU Core 2 Duo (Sockel 775)
+      type: 1
+      tier: 1
+      priceCents: 3000
+      scrapCents: 400
+    - id: cpu_t2
+      name: CPU Core i5-4570 (Sockel 1150)
+      type: 1
+      tier: 2
+      priceCents: 7000
+      scrapCents: 800
+    - id: cpu_t3
+      name: CPU Ryzen 5 3600 (AM4)
+      type: 1
+      tier: 3
+      priceCents: 12000
+      scrapCents: 1200
+    - id: ram_t1
+      name: RAM DDR2 2 GB
+      type: 2
+      tier: 1
+      priceCents: 1200
+      scrapCents: 200
+    - id: ram_t2
+      name: RAM DDR3 8 GB
+      type: 2
+      tier: 2
+      priceCents: 2800
+      scrapCents: 300
+    - id: ram_t3
+      name: RAM DDR4 16 GB
+      type: 2
+      tier: 3
+      priceCents: 5500
+      scrapCents: 500
+    - id: cool_basic
+      name: "Boxed-K\xFChler"
+      type: 3
+      tier: 1
+      priceCents: 1200
+      scrapCents: 100
+    - id: cool_tower
+      name: "Tower-K\xFChler 120 mm"
+      type: 3
+      tier: 2
+      priceCents: 3500
+      scrapCents: 300
+    - id: gpu_t1
+      name: Grafikkarte GT 210
+      type: 4
+      tier: 1
+      priceCents: 2500
+      scrapCents: 300
+    - id: gpu_t2
+      name: Grafikkarte GTX 960
+      type: 4
+      tier: 2
+      priceCents: 8000
+      scrapCents: 900
+    - id: gpu_t3
+      name: Grafikkarte RX 6600
+      type: 4
+      tier: 3
+      priceCents: 19000
+      scrapCents: 1800
+    - id: hdd_250
+      name: HDD 250 GB
+      type: 5
+      tier: 1
+      priceCents: 1800
+      scrapCents: 200
+    - id: ssd_500
+      name: SSD 500 GB
+      type: 5
+      tier: 2
+      priceCents: 4500
+      scrapCents: 400
+    tools:
+    - id: tool_screwdriver
+      name: Schraubendreher-Set
+      kind: 0
+      priceCents: 1500
+      description: "Zum \xD6ffnen von Geh\xE4usen und Tauschen von Teilen."
+    - id: tool_diag
+      name: Diagnose-Stick
+      kind: 1
+      priceCents: 3000
+      description: "Pr\xFCft alle Komponenten und das Betriebssystem."
+    - id: tool_install_usb
+      name: Installations-USB
+      kind: 2
+      priceCents: 2000
+      description: "Installiert das Betriebssystem neu (ben\xF6tigt intakte Festplatte)."
+    - id: tool_av_usb
+      name: Antivirus-USB
+      kind: 3
+      priceCents: 4000
+      description: Entfernt Schadsoftware ohne Neuinstallation.
+    models:
+    - id: pc_office_old
+      name: "B\xFCro-PC 'Medion' (2008)"
+      boardTier: 1
+      minCompanyLevel: 1
+      partIds:
+      - psu_300
+      - cpu_t1
+      - ram_t1
+      - cool_basic
+      - gpu_t1
+      - hdd_250
+    - id: pc_family
+      name: Familien-PC 'Aldi Spezial'
+      boardTier: 2
+      minCompanyLevel: 1
+      partIds:
+      - psu_300
+      - cpu_t2
+      - ram_t2
+      - cool_basic
+      - gpu_t1
+      - hdd_250
+    - id: pc_gamer_old
+      name: Gaming-PC 'Midnight'
+      boardTier: 2
+      minCompanyLevel: 2
+      partIds:
+      - psu_500
+      - cpu_t2
+      - ram_t2
+      - cool_tower
+      - gpu_t2
+      - ssd_500
+    - id: pc_gamer_new
+      name: Gaming-PC 'Vortex'
+      boardTier: 3
+      minCompanyLevel: 3
+      partIds:
+      - psu_500
+      - cpu_t3
+      - ram_t3
+      - cool_tower
+      - gpu_t3
+      - ssd_500
+    customerNames:
+    - Frau Huber
+    - Herr Gruber
+    - Familie Wagner
+    - "B\xE4ckerei Steiner"
+    - Herr Pichler
+    - Frau Moser
+    - Fahrschule Lang
+    - Herr Berger
+    - Frau Hofer
+    - Tischlerei Eder
+    - Student Leitner
+    - Oma Fuchs

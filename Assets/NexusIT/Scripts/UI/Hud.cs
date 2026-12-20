@@ -1,0 +1,407 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Text;
+using NexusIT.Core;
+using NexusIT.UI;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace NexusIT.Game
+{
+    /// <summary>
+    /// In-game HUD: money, clock, rent pressure, level/XP, reputation, the goal line, the interaction prompt,
+    /// toasts and milestone moments. Everything is driven by the simulation; nothing here changes game state.
+    /// </summary>
+    public class Hud : MonoBehaviour
+    {
+        [SerializeField] PlayerInteractor interactor;
+
+        public static Hud Instance { get; private set; }
+
+        Canvas _canvas;
+        CanvasGroup _group;
+        TextMeshProUGUI _company, _money, _clock, _rent, _level, _rep, _goal, _prompt, _promptTitle, _promptSub, _carry;
+        Image _xpFill, _crosshair, _holdRing, _flash;
+        RectTransform _toastRoot, _banner, _floatRoot;
+        TextMeshProUGUI _bannerText, _bannerSub;
+        float _xpShown;
+        long _moneyShown;
+        Coroutine _moneyTween;
+        readonly StringBuilder _sb = new StringBuilder();
+
+        public void Configure(PlayerInteractor i) => interactor = i;
+
+        public static string FormatDuration(long gameMinutes)
+        {
+            if (gameMinutes <= 0) return "abgelaufen";
+            long h = gameMinutes / 60, m = gameMinutes % 60;
+            if (h >= 24) return $"{h / 24} T {h % 24} Std";
+            return h > 0 ? $"{h} Std {m:00} Min" : $"{m} Min";
+        }
+
+        void Awake()
+        {
+            Instance = this;
+            Build();
+        }
+
+        void OnEnable()
+        {
+            if (GameRoot.Instance == null) return;
+            GameRoot.Instance.SimEvent += OnSimEvent;
+            GameRoot.Instance.Feedback += Toast;
+            GameRoot.Instance.ShellChanged += OnShell;
+            GameRoot.Instance.SimReplaced += OnSimReplaced;
+        }
+
+        void OnDisable()
+        {
+            if (GameRoot.Instance == null) return;
+            GameRoot.Instance.SimEvent -= OnSimEvent;
+            GameRoot.Instance.Feedback -= Toast;
+            GameRoot.Instance.ShellChanged -= OnShell;
+            GameRoot.Instance.SimReplaced -= OnSimReplaced;
+        }
+
+        void Build()
+        {
+            _canvas = UiKit.CreateCanvas("HUD", 10);
+            _canvas.transform.SetParent(transform, false);
+            _group = _canvas.gameObject.AddComponent<CanvasGroup>();
+            _group.blocksRaycasts = false;
+            var root = _canvas.transform;
+
+            // Top-left: company card
+            var card = UiKit.Panel(root, "CompanyCard", Palette.PanelBg);
+            card.rectTransform.Anchor(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -28), new Vector2(430, 176));
+            UiKit.Border(card, Palette.PanelLine);
+            _company = UiKit.Label(card.transform, "Company", "", 20, Palette.TextDim, TextAlignmentOptions.TopLeft, FontStyles.Bold | FontStyles.UpperCase);
+            _company.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(22, -14), new Vector2(-44, 28));
+            _money = UiKit.Label(card.transform, "Money", "", 46, Palette.Money, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+            _money.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(22, -40), new Vector2(-44, 56));
+            _money.outlineWidth = 0.15f;
+            _money.outlineColor = Palette.Shadow;
+            _clock = UiKit.Label(card.transform, "Clock", "", 21, Palette.Text, TextAlignmentOptions.TopLeft);
+            _clock.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(22, -100), new Vector2(-44, 28));
+            _rent = UiKit.Label(card.transform, "Rent", "", 19, Palette.TextDim, TextAlignmentOptions.TopLeft);
+            _rent.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(22, -130), new Vector2(-44, 40));
+
+            // Top-right: level, XP bar, reputation
+            var prog = UiKit.Panel(root, "ProgressCard", Palette.PanelBg);
+            prog.rectTransform.Anchor(new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-28, -28), new Vector2(380, 126));
+            UiKit.Border(prog, Palette.PanelLine);
+            _level = UiKit.Label(prog.transform, "Level", "", 26, Palette.Accent, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+            _level.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(20, -14), new Vector2(-40, 34));
+            var barBg = UiKit.Panel(prog.transform, "XpBarBg", new Color(1, 1, 1, 0.08f));
+            barBg.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(20, -54), new Vector2(-40, 14));
+            _xpFill = UiKit.Panel(barBg.transform, "XpFill", Palette.Accent, rounded: false);
+            _xpFill.rectTransform.Stretch();
+            _xpFill.type = Image.Type.Filled;
+            _xpFill.fillMethod = Image.FillMethod.Horizontal;
+            _xpFill.fillAmount = 0f;
+            _rep = UiKit.Label(prog.transform, "Rep", "", 20, Palette.Text, TextAlignmentOptions.TopLeft);
+            _rep.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(20, -78), new Vector2(-40, 34));
+            _floatRoot = UiKit.Rect(prog.transform, "Floaters");
+            _floatRoot.Anchor(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 1), Vector2.zero, new Vector2(0, 40));
+
+            // Bottom: goal line
+            var goalBg = UiKit.Panel(root, "Goal", Palette.PanelBg);
+            goalBg.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 36), new Vector2(980, 46));
+            _goal = UiKit.Label(goalBg.transform, "GoalText", "", 20, Palette.Text, TextAlignmentOptions.Center);
+            _goal.rectTransform.Stretch(6);
+
+            // Center: crosshair, hold ring, prompt
+            _crosshair = UiKit.Panel(root, "Crosshair", Palette.Text);
+            _crosshair.rectTransform.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(8, 8));
+            _holdRing = UiKit.Panel(root, "HoldBar", Palette.Accent, rounded: false);
+            _holdRing.rectTransform.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -34), new Vector2(160, 6));
+            _holdRing.type = Image.Type.Filled;
+            _holdRing.fillMethod = Image.FillMethod.Horizontal;
+            _holdRing.fillAmount = 0f;
+
+            var promptBox = UiKit.Rect(root, "Prompt");
+            promptBox.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 1), new Vector2(40, -16), new Vector2(620, 220));
+            _promptTitle = UiKit.Label(promptBox, "Title", "", 24, Palette.Text, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+            _promptTitle.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), Vector2.zero, new Vector2(0, 32));
+            _promptTitle.outlineWidth = 0.2f;
+            _promptTitle.outlineColor = Palette.Shadow;
+            _promptSub = UiKit.Label(promptBox, "Sub", "", 18, Palette.TextDim, TextAlignmentOptions.TopLeft);
+            _promptSub.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(0, -32), new Vector2(0, 52));
+            _promptSub.outlineWidth = 0.2f;
+            _promptSub.outlineColor = Palette.Shadow;
+            _prompt = UiKit.Label(promptBox, "Keys", "", 21, Palette.Text, TextAlignmentOptions.TopLeft);
+            _prompt.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(0, -88), new Vector2(0, 120));
+            _prompt.outlineWidth = 0.2f;
+            _prompt.outlineColor = Palette.Shadow;
+
+            _carry = UiKit.Label(root, "Carry", "", 20, Palette.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
+            _carry.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 96), new Vector2(900, 30));
+
+            // Help line
+            var help = UiKit.Label(root, "Help", "WASD bewegen · Maus umsehen · E/F/R interagieren · TAB Inventar · ESC Pause", 16, Palette.TextDim, TextAlignmentOptions.Bottom);
+            help.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 8), new Vector2(980, 24));
+
+            // Toasts (right side)
+            _toastRoot = UiKit.Rect(root, "Toasts");
+            _toastRoot.Anchor(new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-28, -176), new Vector2(460, 600));
+            var v = UiKit.VList(_toastRoot, 8, 0, TextAnchor.UpperRight);
+            v.childForceExpandWidth = true;
+
+            // Milestone overlay
+            _flash = UiKit.Panel(root, "Flash", new Color(Palette.Accent.r, Palette.Accent.g, Palette.Accent.b, 0f), rounded: false);
+            _flash.rectTransform.Stretch();
+            _flash.raycastTarget = false;
+            _banner = UiKit.Rect(root, "Banner");
+            _banner.Anchor(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 160), new Vector2(1200, 170));
+            _bannerText = UiKit.Label(_banner, "Text", "", 72, Palette.Accent, TextAlignmentOptions.Center, FontStyles.Bold | FontStyles.UpperCase);
+            _bannerText.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(0, 96));
+            _bannerText.outlineWidth = 0.2f;
+            _bannerText.outlineColor = Palette.Shadow;
+            _bannerSub = UiKit.Label(_banner, "Sub", "", 26, Palette.Text, TextAlignmentOptions.Center);
+            _bannerSub.rectTransform.Anchor(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(0, 64));
+            _bannerSub.outlineWidth = 0.2f;
+            _bannerSub.outlineColor = Palette.Shadow;
+            _banner.localScale = Vector3.zero;
+        }
+
+        void OnShell(ShellState s) => _group.alpha = s == ShellState.Playing ? 1f : 0f;
+
+        void OnSimReplaced()
+        {
+            var sim = GameRoot.Instance.Sim;
+            if (sim == null) return;
+            _moneyShown = sim.State.company.moneyCents;
+            _xpShown = XpFraction(sim.State.company);
+            UiKit.Clear(_toastRoot);
+        }
+
+        void Update()
+        {
+            var root = GameRoot.Instance;
+            var sim = root != null ? root.Sim : null;
+            if (sim == null || root.Shell == ShellState.Title) { _group.alpha = 0f; return; }
+            if (root.Shell == ShellState.Playing) _group.alpha = 1f;
+            var s = sim.State;
+            var c = s.company;
+
+            _company.text = c.name;
+            if (_moneyTween == null) _moneyShown = c.moneyCents;
+            _money.text = Money.Format(_moneyShown);
+            _money.color = _moneyShown < 0 ? Palette.Warning : Palette.Money;
+            _clock.text = $"Tag {s.Day} · {s.HourOfDay:00}:{s.MinuteOfHour:00} Uhr";
+
+            long rentIn = c.nextRentMinute - s.minute;
+            if (c.dunningStage > 0)
+            {
+                string stage = c.dunningStage == 1 ? "Zahlungserinnerung" : c.dunningStage == 2 ? "MAHNUNG" : "INKASSO";
+                _rent.text = $"<color={Palette.Rich(Palette.Warning)}>{stage}: {Money.Format(c.debtCents)} offen</color>\nNächste Abbuchung in {FormatDuration(rentIn)}";
+            }
+            else
+            {
+                // Warn only when it matters (rent due within 12 h): a red line from minute one just reads as hostile.
+                long missing = c.rentCents - c.moneyCents;
+                bool tight = missing > 0 && rentIn <= 12 * 60;
+                _rent.text = $"Miete {Money.Format(c.rentCents)} in {FormatDuration(rentIn)}" +
+                             (tight ? $"\n<color={Palette.Rich(Palette.Warning)}>Es fehlen noch {Money.Format(missing)}!</color>" : "");
+            }
+
+            int lvlStart = Balance.XpForLevel(c.level), lvlNext = Balance.XpForLevel(c.level + 1);
+            _level.text = $"LEVEL {c.level}   <size=18><color={Palette.Rich(Palette.TextDim)}>{c.xp - lvlStart}/{lvlNext - lvlStart} XP</color></size>";
+            _xpShown = Mathf.MoveTowards(_xpShown, XpFraction(c), Time.unscaledDeltaTime * 1.5f);
+            _xpFill.fillAmount = _xpShown;
+            _rep.text = $"Ruf  {Stars(c.reputation)}  <color={Palette.Rich(Palette.TextDim)}>{c.reputation}/100</color>";
+
+            _goal.text = GoalText(sim);
+
+            // Carrying
+            ComputerState carried = null;
+            foreach (var pc in s.computers) if (pc.area == SpotArea.Carried && pc.carriedBy == root.LocalPlayerId) carried = pc;
+            _carry.text = carried != null ? $"Du trägst: {root.Content.Model(carried.modelId)?.name}  –  an einem freien Platz mit E abstellen" : "";
+
+            UpdatePrompt();
+        }
+
+        static float XpFraction(CompanyState c)
+        {
+            int a = Balance.XpForLevel(c.level), b = Balance.XpForLevel(c.level + 1);
+            return Mathf.Clamp01((c.xp - a) / (float)Mathf.Max(1, b - a));
+        }
+
+        static string Stars(int rep)
+        {
+            int full = Mathf.Clamp(Mathf.RoundToInt(rep / 20f), 0, 5);
+            return $"<color={Palette.Rich(Palette.Accent)}>{new string('■', full)}</color><color={Palette.Rich(Palette.TextDim)}>{new string('□', 5 - full)}</color>";
+        }
+
+        static string GoalText(Simulation sim)
+        {
+            var c = sim.State.company;
+            if (c.garageLevel >= 2) return "Ziel erreicht: Garage renoviert! Nächste Stufe (kleines Büro) folgt in Phase 3.";
+            string ok(bool b) => b ? Palette.Rich(Palette.Money) : Palette.Rich(Palette.TextDim);
+            bool m = c.moneyCents >= Balance.GarageUpgradeCostCents;
+            bool l = c.level >= Balance.GarageUpgradeMinLevel;
+            bool r = c.reputation >= Balance.GarageUpgradeMinReputation;
+            return $"ZIEL: Garage renovieren  ·  <color={ok(m)}>{Money.Format(Balance.GarageUpgradeCostCents)}</color>  ·  " +
+                   $"<color={ok(l)}>Level {Balance.GarageUpgradeMinLevel}</color>  ·  <color={ok(r)}>Ruf {Balance.GarageUpgradeMinReputation}</color>  →  am Terminal";
+        }
+
+        void UpdatePrompt()
+        {
+            var target = interactor != null ? interactor.Current : null;
+            var opts = interactor != null ? interactor.Options : null;
+            bool show = target != null && (opts.Count > 0 || !string.IsNullOrEmpty(target.Subtitle)) && !(target is SpotAnchor && opts.Count == 0);
+            _crosshair.color = show && opts.Count > 0 ? Palette.Accent : new Color(Palette.Text.r, Palette.Text.g, Palette.Text.b, 0.6f);
+            _crosshair.rectTransform.sizeDelta = show && opts.Count > 0 ? new Vector2(12, 12) : new Vector2(7, 7);
+            _holdRing.fillAmount = interactor != null ? interactor.HoldProgress : 0f;
+
+            if (!show)
+            {
+                _promptTitle.text = _promptSub.text = _prompt.text = "";
+                return;
+            }
+            _promptTitle.text = target.Title;
+            _promptSub.text = target.Subtitle ?? "";
+            _sb.Clear();
+            foreach (var o in opts)
+            {
+                string key = InteractOption.KeyName(o.key);
+                string hold = o.holdSeconds > 0.01f ? " (halten)" : "";
+                if (o.enabled)
+                    _sb.Append($"<color={Palette.Rich(Palette.Accent)}>[{key}]</color> {o.label}{hold}\n");
+                else
+                    _sb.Append($"<color={Palette.Rich(Palette.TextDim)}>[{key}] {o.label}</color>\n");
+            }
+            _prompt.text = _sb.ToString();
+        }
+
+        // ------------------------------------------------------------------ feedback
+
+        void OnSimEvent(SimEvent e)
+        {
+            switch (e.type)
+            {
+                case SimEventType.MoneyChanged:
+                    if (_moneyTween != null) StopCoroutine(_moneyTween);
+                    _moneyTween = StartCoroutine(CountMoney(GameRoot.Instance.Sim.State.company.moneyCents));
+                    if (e.amount > 0) Sfx.Play(SfxId.Cash, 0.8f);
+                    break;
+                case SimEventType.XpGained:
+                    Floater($"+{e.amount} XP", Palette.Accent);
+                    break;
+                case SimEventType.LevelUp:
+                    Moment($"Level {e.amount}", "Neue Aufträge und Kunden werden freigeschaltet.");
+                    break;
+                case SimEventType.GarageUpgraded:
+                    Moment("Garage renoviert!", e.text);
+                    break;
+                case SimEventType.JobOffered:
+                    Toast(e.text, Tone.Neutral);
+                    Sfx.Play(SfxId.Beep, 0.25f, 0.02f);
+                    break;
+                case SimEventType.JobAccepted:
+                case SimEventType.JobFinished:
+                case SimEventType.RentPaid:
+                case SimEventType.RentMissed:
+                case SimEventType.Notice:
+                case SimEventType.Bankrupt:
+                    Toast(e.text, e.tone);
+                    if (e.tone == Tone.Bad || e.tone == Tone.Warning) Sfx.Play(SfxId.Error, 0.7f);
+                    else if (e.tone == Tone.Good) Sfx.Play(SfxId.Confirm, 0.7f);
+                    break;
+                case SimEventType.TestResult:
+                    if (e.tone == Tone.Good) Sfx.Play(SfxId.Confirm);
+                    else if (e.tone == Tone.Bad) Sfx.Play(SfxId.Beep, 0.6f, 0f);
+                    break;
+            }
+        }
+
+        IEnumerator CountMoney(long target)
+        {
+            long from = _moneyShown;
+            float pop = 1f;
+            yield return Ease.Tween(0.45f, k =>
+            {
+                _moneyShown = from + (long)((target - from) * k);
+                pop = 1f + 0.12f * Mathf.Sin(k * Mathf.PI);
+                _money.rectTransform.localScale = Vector3.one * pop;
+            }, Ease.OutCubic);
+            _moneyShown = target;
+            _money.rectTransform.localScale = Vector3.one;
+            _moneyTween = null;
+        }
+
+        public void Toast(string text, Tone tone)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            Color line = tone == Tone.Good ? Palette.Money : tone == Tone.Bad ? Palette.Warning : tone == Tone.Warning ? Palette.Warning : Palette.Accent;
+            var bg = UiKit.Panel(_toastRoot, "Toast", Palette.PanelBg);
+            var stripe = UiKit.Panel(bg.transform, "Stripe", line, rounded: false);
+            stripe.rectTransform.Anchor(new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(5, -10));
+            var label = UiKit.Label(bg.transform, "Text", text, 19, Palette.Text);
+            label.rectTransform.Stretch(14);
+            label.margin = new Vector4(6, 0, 0, 0);
+            float h = Mathf.Max(52, label.GetPreferredValues(text, 420, 0).y + 30);
+            UiKit.Size(bg, 460, h);
+            bg.transform.SetAsFirstSibling();
+            // Destroy() only happens at the end of the frame, so detach first; otherwise childCount never drops
+            // and a burst of more than five messages in one frame would loop forever.
+            while (_toastRoot.childCount > 5)
+            {
+                var oldest = _toastRoot.GetChild(_toastRoot.childCount - 1);
+                oldest.SetParent(null, false);
+                Destroy(oldest.gameObject);
+            }
+            StartCoroutine(ToastLife(bg));
+        }
+
+        IEnumerator ToastLife(Image bg)
+        {
+            var group = bg.gameObject.AddComponent<CanvasGroup>();
+            var rt = bg.rectTransform;
+            yield return Ease.Tween(0.25f, k => { if (group) { group.alpha = k; rt.localScale = new Vector3(1f, Mathf.Lerp(0.6f, 1f, k), 1f); } }, Ease.OutBack);
+            float until = Time.unscaledTime + 6f;
+            while (Time.unscaledTime < until && group) yield return null;
+            if (!group) yield break;
+            yield return Ease.Tween(0.4f, k => { if (group) group.alpha = 1f - k; }, Ease.OutCubic);
+            if (bg) Destroy(bg.gameObject);
+        }
+
+        void Floater(string text, Color color)
+        {
+            var t = UiKit.Label(_floatRoot, "Floater", text, 26, color, TextAlignmentOptions.Center, FontStyles.Bold);
+            t.outlineWidth = 0.2f;
+            t.outlineColor = Palette.Shadow;
+            t.rectTransform.Anchor(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(300, 34));
+            StartCoroutine(Ease.Tween(0.9f, k =>
+            {
+                if (!t) return;
+                t.rectTransform.anchoredPosition = new Vector2(0, -10 - 50 * k);
+                t.alpha = 1f - k * k;
+            }, Ease.OutCubic));
+            Destroy(t.gameObject, 1f);
+        }
+
+        /// <summary>Milestone moment: flash -> sting -> banner (OutBack) -> hold -> out. Input stays live.</summary>
+        Coroutine _moment;
+
+        public void Moment(string title, string sub)
+        {
+            if (_moment != null) StopCoroutine(_moment);
+            _moment = StartCoroutine(MomentRoutine(title, sub));
+        }
+
+        IEnumerator MomentRoutine(string title, string sub)
+        {
+            Sfx.Play(SfxId.LevelUp, 1f, 0f);
+            _bannerText.text = title;
+            _bannerSub.text = sub ?? "";
+            var c = Palette.Accent;
+            StartCoroutine(Ease.Tween(0.12f, k => _flash.color = new Color(c.r, c.g, c.b, 0.5f * (1f - k)), Ease.OutCubic));
+            yield return new WaitForSecondsRealtime(0.05f);
+            yield return Ease.Tween(0.35f, k => _banner.localScale = Vector3.one * k, Ease.OutBack);
+            yield return new WaitForSecondsRealtime(2.2f);
+            yield return Ease.Tween(0.2f, k => _banner.localScale = Vector3.one * (1f - k), Ease.OutCubic);
+        }
+    }
+}

@@ -1,0 +1,161 @@
+using System;
+using System.Collections.Generic;
+
+namespace NexusIT.Core
+{
+    // All persistent state lives in these plain [Serializable] classes (lists only, no dictionaries),
+    // so the same data can be written by Unity's JsonUtility, sent over the network and validated by a server.
+
+    public enum ItemKind { Part, Tool }
+
+    [Serializable]
+    public class InventoryItem
+    {
+        public int uid;
+        public string defId;
+        public ItemKind kind;
+        public bool defective;
+    }
+
+    [Serializable]
+    public class InstalledPart
+    {
+        public PartType slot;
+        public string partId;      // empty = slot is empty
+        public bool defective;
+        public bool diagnosed;     // the player has seen this part's real condition
+
+        public bool IsEmpty => string.IsNullOrEmpty(partId);
+    }
+
+    /// <summary>Where a computer physically is. Spots are numbered per area.</summary>
+    public enum SpotArea { Intake, Workbench, Pickup, Carried }
+
+    [Serializable]
+    public class ComputerState
+    {
+        public int id;
+        public string modelId;
+        public int jobId;
+        public List<InstalledPart> parts = new List<InstalledPart>();
+        public OsState os;
+        public bool osDiagnosed;
+        public bool caseOpen;
+        public bool passedTest;
+        public string lastTestResult = "";
+        public SpotArea area;
+        public int spot;
+        public int carriedBy = -1;
+
+        public InstalledPart Slot(PartType t)
+        {
+            foreach (var p in parts) if (p.slot == t) return p;
+            return null;
+        }
+    }
+
+    public enum JobStatus { Offered, Accepted, Repaired, Delivered, Failed, Expired }
+
+    [Serializable]
+    public class JobState
+    {
+        public int id;
+        public string customer;
+        public string modelId;
+        public string symptom;
+        public int difficulty;          // 1..3
+        public long budgetCents;
+        public int xpReward;
+        public JobStatus status;
+        public long offeredUntilMinute;
+        public long acceptedAtMinute;
+        public long deadlineMinute;
+        public int computerId;
+        public long paidCents;
+        // The faults are fixed when the job is offered, so the customer's description matches the machine that arrives.
+        public List<PartType> faultyParts = new List<PartType>();
+        public List<PartType> fixedParts = new List<PartType>();   // faults already rewarded with XP
+        public OsState faultOs = OsState.Ok;
+    }
+
+    [Serializable]
+    public class CompanyState
+    {
+        public string name = "Garagen-IT";
+        public long moneyCents;
+        public int xp;
+        public int level = 1;
+        public int reputation;          // 0..100
+        public int garageLevel = 1;
+
+        public long rentCents;
+        public long nextRentMinute;
+        public long debtCents;
+        public int dunningStage;        // 0 ok, 1 Zahlungserinnerung, 2 Mahnung, 3 Inkasso, 4 Insolvenz
+        public bool bankrupt;
+    }
+
+    [Serializable]
+    public class GameStats
+    {
+        public int jobsDelivered;
+        public int jobsFailed;
+        public long earnedCents;
+        public long spentCents;
+        public int partsSwapped;
+    }
+
+    [Serializable]
+    public class LogEntry
+    {
+        public long minute;
+        public string text;
+    }
+
+    [Serializable]
+    public class GameState
+    {
+        public int saveVersion = 1;
+        public int seed;
+        public uint rng;
+        public long minute;             // game time in minutes since day 1, 00:00
+        public float minuteFraction;
+        public long nextOfferMinute;
+        public int nextId = 1;
+
+        public CompanyState company = new CompanyState();
+        public List<InventoryItem> inventory = new List<InventoryItem>();
+        public List<ComputerState> computers = new List<ComputerState>();
+        public List<JobState> jobs = new List<JobState>();
+        public List<LogEntry> log = new List<LogEntry>();
+        public GameStats stats = new GameStats();
+
+        public int Day => (int)(minute / (24 * 60)) + 1;
+        public int HourOfDay => (int)(minute / 60 % 24);
+        public int MinuteOfHour => (int)(minute % 60);
+
+        public ComputerState Computer(int id)
+        {
+            foreach (var c in computers) if (c.id == id) return c;
+            return null;
+        }
+
+        public JobState Job(int id)
+        {
+            foreach (var j in jobs) if (j.id == id) return j;
+            return null;
+        }
+
+        public InventoryItem Item(int uid)
+        {
+            foreach (var i in inventory) if (i.uid == uid) return i;
+            return null;
+        }
+
+        public ComputerState ComputerAt(SpotArea area, int spot)
+        {
+            foreach (var c in computers) if (c.area == area && c.spot == spot) return c;
+            return null;
+        }
+    }
+}

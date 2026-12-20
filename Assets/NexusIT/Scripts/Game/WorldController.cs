@@ -1,0 +1,139 @@
+using System.Collections.Generic;
+using NexusIT.Core;
+using UnityEngine;
+
+namespace NexusIT.Game
+{
+    /// <summary>
+    /// Mirrors the simulation into the scene: spawns/moves/removes ComputerViews at their spot anchors,
+    /// shows the carried PC in the player's hands, and switches the garage's upgrade visuals.
+    /// </summary>
+    public class WorldController : MonoBehaviour
+    {
+        public static WorldController Instance { get; private set; }
+
+        [SerializeField] Material baseLitMaterial;
+        [SerializeField] Transform holdPoint;
+        [SerializeField] FirstPersonController player;
+        [SerializeField] Transform playerSpawn;
+
+        readonly Dictionary<int, ComputerView> _views = new Dictionary<int, ComputerView>();
+        readonly Dictionary<(SpotArea, int), SpotAnchor> _anchors = new Dictionary<(SpotArea, int), SpotAnchor>();
+        readonly Dictionary<int, WorkbenchStation> _stations = new Dictionary<int, WorkbenchStation>();
+        GarageLevelVisual[] _levelVisuals;
+
+        public void Configure(Material baseLit, Transform hold, FirstPersonController fp, Transform spawn)
+        {
+            baseLitMaterial = baseLit;
+            holdPoint = hold;
+            player = fp;
+            playerSpawn = spawn;
+        }
+
+        void Awake()
+        {
+            Instance = this;
+            Mats.Init(baseLitMaterial);
+            foreach (var a in FindObjectsByType<SpotAnchor>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                _anchors[(a.area, a.index)] = a;
+            foreach (var s in FindObjectsByType<WorkbenchStation>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                _stations[s.workbenchIndex] = s;
+            _levelVisuals = FindObjectsByType<GarageLevelVisual>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        }
+
+        void OnEnable()
+        {
+            if (GameRoot.Instance == null) return;
+            GameRoot.Instance.SimReplaced += Rebuild;
+            GameRoot.Instance.SimEvent += OnSimEvent;
+        }
+
+        void OnDisable()
+        {
+            if (GameRoot.Instance == null) return;
+            GameRoot.Instance.SimReplaced -= Rebuild;
+            GameRoot.Instance.SimEvent -= OnSimEvent;
+        }
+
+        void Start() => Rebuild();
+
+        public WorkbenchStation StationFor(int workbenchIndex) => _stations.TryGetValue(workbenchIndex, out var s) ? s : null;
+
+        void Rebuild()
+        {
+            foreach (var v in _views.Values) if (v != null) Destroy(v.gameObject);
+            _views.Clear();
+            var sim = GameRoot.Instance != null ? GameRoot.Instance.Sim : null;
+            ApplyGarageLevel(sim?.State.company.garageLevel ?? 1);
+            if (sim == null) return;
+
+            foreach (var pc in sim.State.computers) Spawn(pc);
+            if (player != null && playerSpawn != null) player.Teleport(playerSpawn.position, playerSpawn.eulerAngles.y);
+        }
+
+        void OnSimEvent(SimEvent e)
+        {
+            var sim = GameRoot.Instance.Sim;
+            switch (e.type)
+            {
+                case SimEventType.ComputerSpawned:
+                    var st = sim.State.Computer(e.id);
+                    if (st != null) Spawn(st).Pop();
+                    break;
+                case SimEventType.ComputerMoved:
+                    if (_views.TryGetValue(e.id, out var mv)) Place(mv, sim.State.Computer(e.id));
+                    break;
+                case SimEventType.ComputerChanged:
+                    if (_views.TryGetValue(e.id, out var cv)) cv.Refresh();
+                    break;
+                case SimEventType.ComputerRemoved:
+                    if (_views.TryGetValue(e.id, out var rv))
+                    {
+                        _views.Remove(e.id);
+                        if (rv != null) Destroy(rv.gameObject);
+                    }
+                    break;
+                case SimEventType.GarageUpgraded:
+                    ApplyGarageLevel((int)e.amount);
+                    break;
+            }
+        }
+
+        ComputerView Spawn(ComputerState st)
+        {
+            var view = ComputerView.Create(st, GameRoot.Instance.Content);
+            _views[st.id] = view;
+            Place(view, st);
+            return view;
+        }
+
+        void Place(ComputerView view, ComputerState st)
+        {
+            if (st == null) return;
+            if (st.area == SpotArea.Carried)
+            {
+                bool mine = st.carriedBy == GameRoot.Instance.LocalPlayerId;
+                view.transform.SetParent(mine ? holdPoint : null, false);
+                view.transform.localPosition = Vector3.zero;
+                view.transform.localRotation = Quaternion.identity;
+                view.SetCarried(true);
+                return;
+            }
+
+            if (!_anchors.TryGetValue((st.area, st.spot), out var anchor))
+            {
+                Debug.LogWarning($"[NEXUS IT] Kein Anker für {st.area} #{st.spot}");
+                return;
+            }
+            view.transform.SetParent(anchor.transform, false);
+            view.transform.localPosition = Vector3.zero;
+            view.transform.localRotation = Quaternion.identity;
+            view.SetCarried(false);
+        }
+
+        void ApplyGarageLevel(int level)
+        {
+            foreach (var v in _levelVisuals) if (v != null) v.Apply(level);
+        }
+    }
+}

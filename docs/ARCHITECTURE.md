@@ -1,0 +1,57 @@
+# Architektur
+
+## Schichten
+
+```
+Assets/NexusIT/Scripts/
+├── Core/     NexusIT.Core      reine C#-Simulation, keine Unity-Abhängigkeit (noEngineReferences)
+├── Game/     NexusIT.Game      Unity-Welt: Spieler, Interaktion, PC-Darstellung, Audio, Speichern
+├── UI/       NexusIT.Game      HUD, Terminal, Inventar, Menüs (uGUI + TextMeshPro, aus Code gebaut)
+└── Editor/   NexusIT.Editor    Szenen-Generator, Play-Test-Probe
+Assets/NexusIT/Tests/EditMode   NUnit-Tests der Simulation
+```
+
+### Core – die Simulation
+
+- `GameState` ist der komplette Spielstand (serialisierbar, Geld in Cent als `long`).
+- `Simulation` verändert den Zustand **nur** über `Execute(Command)` und die Zeit (`Tick`, `AdvanceMinutes`).
+  Jede Änderung meldet ein `SimEvent`.
+- `Command` ist ein flaches Struct (Typ, Ziel, Steckplatz, Item, Spieler-ID): leicht zu speichern, zu protokollieren und
+  übers Netz zu schicken.
+- Zufall kommt aus einem eigenen xorshift-Generator, dessen Zustand im Spielstand liegt: gleicher Seed und gleiche Befehle
+  ergeben dasselbe Spiel (ein Test prüft das).
+- Inhalte (Teile, Werkzeuge, PC-Modelle, Kundennamen) stehen in `ContentDatabase` (`DefaultContent.cs`). Im Projekt liegen sie
+  zusätzlich als ScriptableObject (`ContentDatabaseAsset`), damit Designer sie im Inspector ändern können.
+- Zahlen zum Balancing stehen gesammelt in `Balance.cs`.
+
+### Game – die Welt
+
+- `GameRoot` hält die Simulation, steuert Menüzustände (Titel, Spielen, Pause, Ende) und ist der einzige Weg, Befehle
+  auszuführen (`GameRoot.Execute`).
+- Views (`ComputerView`, `PartSocketView`, `WorkbenchStation` …) lesen den Zustand und hören auf `SimEvent`s;
+  sie verändern den Zustand nie direkt.
+- Interaktion: Alles Benutzbare erbt von `Interactable` und liefert pro Frame seine Optionen (`E`/`F`/`R`, optional halten).
+  `PlayerInteractor` wählt per Raycast das Ziel: Feste Objekte schlagen Ablagezonen; leere Steckplätze im eigenen PC
+  schlagen dessen Gehäuse.
+- Speichern: JSON (JsonUtility) in `persistentDataPath/saves`, geschrieben über eine Temp-Datei und dann getauscht.
+
+## Neue Inhalte hinzufügen
+
+- **Neues Teil oder PC-Modell**: Eintrag in `DefaultContent.cs` (oder im ContentDatabase-Asset). Fehlerbilder und Texte
+  ergeben sich aus dem Teiletyp.
+- **Neue Aktion**: einen `CommandType` plus Factory in `Commands.cs` anlegen, in `Simulation.Execute` prüfen und ausführen,
+  einen Test schreiben, dann in einem `Interactable` als Option anbieten.
+- **Neues Gebäude oder Ausbaustufe**: `GarageLevelVisual` an Objekte hängen (min/max Level); Logik in `Simulation.UpgradeGarage`.
+
+## Vorbereitung für Multiplayer (Phase 9)
+
+Die Trennung ist so gebaut, dass NEXUS CONNECT keinen Umbau der Spiellogik braucht:
+
+1. Der Host besitzt die einzige `Simulation`.
+2. `GameRoot.Execute` wird zu: Client → `ServerRpc(Command)` → Host prüft mit `Simulation.Execute` → Ergebnis und
+   `SimEvent`s per `ClientRpc` an alle.
+3. `Command.playerId` steht schon drin (wer trägt welchen PC, `ComputerState.carriedBy`).
+4. Clients bekommen beim Beitritt einen Zustands-Snapshot (dasselbe JSON wie der Spielstand).
+
+Weil jede Regel in der Simulation geprüft wird, kann ein manipulierter Client nur gültige Befehle schicken.
+Das ist der Kern des Cheat-Schutzes, ohne dass auf Spieler-PCs etwas überwacht werden muss.
