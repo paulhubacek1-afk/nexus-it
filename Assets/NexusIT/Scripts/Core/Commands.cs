@@ -35,6 +35,8 @@ namespace NexusIT.Core
         PromoteEmployee,
         BuyPerk,
         AcceptContract,
+        ServiceDevice,
+        BuyDronePad,
     }
 
     /// <summary>
@@ -88,6 +90,8 @@ namespace NexusIT.Core
         public static Command Train(int employeeId) => new Command { type = CommandType.TrainEmployee, target = employeeId };
         public static Command BuyPerk(string perkId) => new Command { type = CommandType.BuyPerk, defId = perkId };
         public static Command AcceptContract(int contractId) => new Command { type = CommandType.AcceptContract, target = contractId };
+        public static Command ServiceDevice(int deviceUid) => new Command { type = CommandType.ServiceDevice, target = deviceUid };
+        public static Command BuyDronePad() => new Command { type = CommandType.BuyDronePad };
         public static Command Promote(int employeeId) => new Command { type = CommandType.PromoteEmployee, target = employeeId };
     }
 
@@ -132,6 +136,9 @@ namespace NexusIT.Core
         StaffChanged,
         PerkUnlocked,
         ContractsChanged,
+        DataCenter,         // temperature, failures, repairs (id = device uid or 0)
+        RobotChanged,       // id = target device, amount = RobotStatus
+        DroneFlight,        // id = job id, amount 1 = bringing a device, 0 = taking it back, 2 = pad built
     }
 
     public enum Tone { Neutral, Good, Bad, Warning }

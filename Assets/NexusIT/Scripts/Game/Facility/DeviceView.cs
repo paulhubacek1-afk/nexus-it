@@ -64,11 +64,12 @@ namespace NexusIT.Game
                 var d = sim?.DeviceByUid(uid);
                 if (d == null || _def == null) return null;
                 string reason = sim.OfflineReason(d);
+                string health = d.health < 99f || d.failed ? $" · Zustand <color={Palette.Rich(d.health < 60f ? Palette.Warning : Palette.TextDim)}>{d.health:0} %</color>" : "";
                 if (_def.kind == DeviceKind.Switch)
-                    return reason == null ? $"Mit dem Router verbunden · {_def.ports} Ports · {_def.watts} W" : $"Nicht verbunden: {reason}";
-                return reason == null
+                    return (reason == null ? $"Mit dem Router verbunden · {_def.ports} Ports · {_def.watts} W" : $"Nicht verbunden: {reason}") + health;
+                return (reason == null
                     ? $"<color={Palette.Rich(Palette.Money)}>ONLINE</color> · Hosting {Money.Format(_def.incomeCentsPerHour)}/h · {_def.watts} W"
-                    : $"<color={Palette.Rich(Palette.Warning)}>OFFLINE</color> – {reason}";
+                    : $"<color={Palette.Rich(Palette.Warning)}>OFFLINE</color> – {reason}") + health;
             }
         }
 
@@ -76,6 +77,21 @@ namespace NexusIT.Game
         {
             var root = GameRoot.Instance;
             if (root?.Sim == null) return;
+            var d = root.Sim.DeviceByUid(uid);
+            long cost = d != null ? root.Sim.ServiceCost(d) : 0;
+            if (cost > 0)
+            {
+                string label = d.failed ? $"Reparieren ({Money.Format(cost)})" : $"Warten: {d.health:0} % → 100 % ({Money.Format(cost)})";
+                o.Add(InteractOption.Make(InteractKey.Primary, label, () =>
+                {
+                    var r = root.Execute(Command.ServiceDevice(uid));
+                    if (r.ok)
+                    {
+                        Sfx.PlayAt(SfxId.Screw, transform.position, 0.8f);
+                        Fx.Sparks(transform.position + new Vector3(0, 0.1f, 0), new Color(1f, 0.8f, 0.4f), 14, 0.9f);
+                    }
+                }, hold: d.failed ? 2.0f : 1.0f));
+            }
             o.Add(InteractOption.Make(InteractKey.Secondary, "Ausbauen (ins Inventar)", () =>
             {
                 var r = root.Execute(Command.RemoveDevice(uid));
@@ -91,12 +107,27 @@ namespace NexusIT.Game
             Color c = sim.State.facility.breakerTripped ? Palette.Shadow : d.online ? Palette.Money : Palette.Warning;
             _led.sharedMaterial = Mats.Get(c, c * 2.5f, 0.5f);
             _active = d.online && !sim.State.facility.breakerTripped;
+            _failed = d.failed;
             if (!_active && _act != null) _act.sharedMaterial = Mats.Get(Palette.Shadow);
         }
 
-        bool _lit;
+        bool _lit, _failed;
+        float _nextSmoke;
         void Update()
         {
+            if (_failed)
+            {
+                // Blinking fault LED and a wisp of smoke now and then.
+                bool blink = Mathf.Repeat(Time.time * 2.5f, 1f) < 0.5f;
+                var red = new Color(1f, 0.12f, 0.08f);
+                if (_led != null) _led.sharedMaterial = blink ? Mats.Get(red, red * 3f, 0.5f) : Mats.Get(Palette.Shadow);
+                if (Time.time > _nextSmoke)
+                {
+                    _nextSmoke = Time.time + Random.Range(2.5f, 5f);
+                    Fx.Smoke(transform.TransformPoint(new Vector3(0, 0.15f, FurnitureView.FrontZ - 0.1f)));
+                }
+                return;
+            }
             if (!_active || _act == null) return;
             // Network activity: irregular flicker, busier on servers.
             bool on = Mathf.PerlinNoise(Time.time * 9f, _seed) > 0.48f;

@@ -1,5 +1,42 @@
 # Changelog
 
+## Phase 6 – Rechenzentrum, Drohnen und Roboter (2026-12-20)
+
+### Neu
+
+- **Klima im Serverraum**: Server erzeugen Abwärme, die Raumtemperatur folgt langsam (Abwärme − Kühlung).
+  - Ab 35 °C drosseln die Server: Hosting bringt nur noch die Hälfte.
+  - Ab 45 °C Notabschaltung, bis der Raum unter 40 °C abgekühlt ist.
+  - Neue Möbel: **Standventilator** (150 €, kühlt 500 W) und **Klimagerät** (1.800 €, ab Level 5, kühlt 2.200 W, braucht 450 W).
+- **Verschleiß und Ausfälle**: Geräte verlieren pro Betriebsstunde Zustand, bei Hitze schneller. Unter 70 % können sie
+  ausfallen (rote LED, Rauch). Am Rack [E]: *Reparieren* (15 % des Gerätepreises) oder *Warten* (bringt den Zustand auf 100 %).
+- **SLA-Verträge** (ab Level 5): Hosting-Verträge mit 99 % Verfügbarkeitszusage zahlen 50 % mehr, kosten aber eine
+  Vertragsstrafe pro Ausfallstunde und brauchen 99 % für den Abschlussbonus (doppelte XP).
+- **Wartungsroboter mit Ladestation** (3.500 €, ab Level 6, einer pro Raum): fährt selbst zu defekten Servern und zu
+  allen unter 85 % Zustand, repariert bzw. wartet sie zum halben Teilepreis und fährt zurück zur Ladestation.
+- **Lieferdrohne mit Landeplatz** (2.200 €, ab Level 5, im Tab „Ausbau“): Etwa jede dritte Anfrage kommt dann von
+  einem Fernkunden (z. B. „Herr Lechner (Graz)“), der 35 % mehr zahlt. Die Drohne landet mit dem Gerät vor dem
+  Garagentor und fliegt es nach der Reparatur zurück.
+- **Serverraum-Monitor** an der Wand: Temperatur mit Trend, Abwärme und Kühlung, Server online/defekt, schwächster Zustand.
+- Terminal „Ausbau“: Klima-Übersicht, Zustand jedes Geräts mit Reparieren/Warten-Knopf, Status des Roboters, Drohnen-Kauf.
+- Spielstand-Version 6 (ältere Spielstände laden weiter; vorhandene Geräte starten mit 100 % Zustand).
+
+### Getestet
+
+- 7 neue Core-Tests: Abwärme erwärmt, Kühlung kühlt; Notabschaltung und halbes Einkommen beim Drosseln; Ausfall und
+  Reparatur; Roboter repariert zum halben Preis und fährt zurück; Fernkunden nur mit Landeplatz; SLA-Strafe;
+  alte Spielstände. Insgesamt 65 Core-Tests und 61 Unity-Tests bestanden.
+- Im Editor gespielt: Racks mit 6 Pro-Servern, Klimagerät, Ventilator, Roboter und Drohne aufgebaut. Ein Server ausfallen
+  lassen: Der Roboter fährt hin, repariert und kehrt zurück. Fernauftrag angenommen: Die Drohne landet mit Paket vor dem
+  offenen Garagentor. Drosselungs-Meldung bei 36 °C. Monitor und Terminal zeigen die Werte. Keine Fehler im Log.
+- Windows-Build erfolgreich.
+
+### Bekannte Grenzen
+
+- Der Roboter fährt durch den Spieler hindurch, wenn er im Weg steht (wie die Mitarbeiter).
+- Die Drohne holt das Gerät „symbolisch“: Es steht sofort im Eingangsregal, die Animation läuft parallel.
+- Balancing von Verschleiß und Temperatur ist nur rechnerisch geprüft, nicht über viele Spieltage.
+
 ## Soundtrack (2026-12-20)
 
 - Drei eigene Musikstücke, komplett aus Code erzeugt (`Tools/audio/compose.py`, nur numpy und ffmpeg, keine fremden Samples):

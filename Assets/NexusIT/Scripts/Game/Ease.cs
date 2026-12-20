@@ -7,6 +7,14 @@ namespace NexusIT.Game
     /// <summary>Tiny tween utility. Runs on unscaled time by default so UI keeps moving while paused.</summary>
     public static class Ease
     {
+        public static float Linear(float t) => Mathf.Clamp01(t);
+
+        public static float InOutCubic(float t)
+        {
+            t = Mathf.Clamp01(t);
+            return t < 0.5f ? 4f * t * t * t : 1f - Mathf.Pow(-2f * t + 2f, 3f) / 2f;
+        }
+
         public static float OutCubic(float t) { t = Mathf.Clamp01(t); return 1f - Mathf.Pow(1f - t, 3f); }
 
         public static float OutBack(float t)

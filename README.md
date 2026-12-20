@@ -7,7 +7,7 @@ Du nimmst Reparaturaufträge an, findest den Fehler, tauschst Teile, lieferst au
 
 ![Werkbank nach bestandenem Funktionstest](docs/img/werkbank.png)
 
-## Stand: Phase 5 – Karriere und XP-Shop
+## Stand: Phase 6 – Rechenzentrum, Drohnen und Roboter
 
 Was jetzt im Spiel steckt:
 
@@ -42,6 +42,10 @@ Was jetzt im Spiel steckt:
   – Technik, Unternehmen, Netzwerk & Server –, dein Level sinkt dabei nicht. Die Meister-Stufe gibt es nur in einem Zweig.
   Mit *Hosting-Verträge* mieten Firmen deine Server für mehrere Tage und zahlen nach Verfügbarkeit. Jede Freischaltung hängt
   als Urkunde an der Garagenwand.
+- **Rechenzentrum, Drohne und Roboter**: Server erzeugen Abwärme. Ventilator und Klimagerät kühlen, sonst drosseln
+  die Server (ab 35 °C) oder schalten ab (ab 45 °C). Hardware verschleißt und fällt aus – am Rack reparieren oder warten.
+  SLA-Verträge zahlen mehr, haben aber Vertragsstrafen. Der Wartungsroboter fährt selbst zu defekten Servern, die
+  Lieferdrohne bringt Fernkunden aus ganz Österreich. Ein Wandmonitor zeigt Temperatur und Zustand.
 - **Soundtrack**: drei eigene Musikstücke – Titelthema „Nexus Rising“, „Garage Hours“ am Tag und „Server Glow“ ab 20 Uhr –
   mit Überblendung, eigenem Lautstärkeregler (Einstellungen → Musik) und Absenken bei besonderen Momenten.
   Dazu Schritte, Tastaturtippen am Computer und ein Benachrichtigungston für neue Aufträge.

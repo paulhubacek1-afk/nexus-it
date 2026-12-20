@@ -77,6 +77,33 @@ namespace NexusIT.Core
         public static readonly long[] CircuitUpgradeCents = { 0, 900_00, 2_800_00 };
         public const long EnergyCentsPerKwh = 35;
 
+        // Data center (phase 6): heat, cooling, wear, failures, maintenance robot, delivery drone, SLA.
+        public const float AmbientTempC = 22f;
+        public const float TempPerExcessWatt = 0.012f;     // °C above ambient per watt of uncooled heat
+        public const float TempResponseMinutes = 45f;      // how fast the room follows its target temperature
+        public const float ThrottleTempC = 35f;            // servers throttle: hosting income halved
+        public const float ShutdownTempC = 45f;            // thermal emergency shutdown
+        public const float RestartTempC = 40f;             // servers restart below this
+        public const int ThrottleIncomePercent = 50;
+        public const float WearPerHour = 0.35f;            // health lost per online hour
+        public const float WearPerDegreeAbove30 = 0.12f;
+        public const float FailureBelowHealth = 70f;
+        public const float FailurePerMilleFactor = 1.5f;   // per-hour failure chance in ‰ per health point below 70
+        public const int RepairPercentOfPrice = 15;        // manual repair of a failed device
+        public const int ServicePermillePerHealth = 1;     // maintenance: 0.1 % of the price per missing health point
+        public const long MinServiceCents = 5_00;
+        public const int RobotTravelMinutes = 8;
+        public const int RobotRepairMinutes = 45;
+        public const int RobotServiceMinutes = 20;
+        public const float RobotServiceBelowHealth = 85f;
+        public const long DronePadCostCents = 2_200_00;
+        public const int DronePadMinLevel = 5;
+        public const int RemoteJobChancePercent = 35;
+        public const int RemoteBudgetBonusPercent = 35;
+        public const int SlaChancePercent = 40;
+        public const int SlaPayBonusPercent = 50;
+        public const int SlaPercent = 99;
+
         /// <summary>The walkway from the garage door into the annex stays free.</summary>
         public static bool AnnexCellBlocked(int x, int z) => z == 0 && (x == 3 || x == 4);   // door at world x 0.4..1.6
 

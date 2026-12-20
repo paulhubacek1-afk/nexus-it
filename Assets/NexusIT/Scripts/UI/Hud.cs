@@ -394,7 +394,14 @@ namespace NexusIT.Game
                 case SimEventType.StaffChanged:
                 case SimEventType.ContractsChanged:
                 case SimEventType.PerkUnlocked:
+                case SimEventType.DataCenter:
+                case SimEventType.DroneFlight:
                     if (string.IsNullOrEmpty(e.text)) break;
+                    if (e.type == SimEventType.DroneFlight && e.amount == 2)
+                    {
+                        Moment("Lieferdrohne!", e.text);
+                        break;
+                    }
                     if (e.type == SimEventType.PerkUnlocked && e.amount >= 3)
                     {
                         Moment("Meister-Zweig!", e.text);

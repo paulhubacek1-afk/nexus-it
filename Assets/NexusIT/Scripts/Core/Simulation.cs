@@ -45,7 +45,12 @@ namespace NexusIT.Core
             if (s.company.perks == null) s.company.perks = new List<string>();
             if (s.contracts == null) s.contracts = new List<HostingContract>();
             if (s.contractOffers == null) s.contractOffers = new List<HostingContract>();
-            s.saveVersion = 5;
+            if (s.saveVersion < 6)
+            {
+                foreach (var d in s.facility.devices) d.health = 100f;
+                s.facility.roomTempC = Balance.AmbientTempC;
+            }
+            s.saveVersion = 6;
         }
 
         // ------------------------------------------------------------------ new game
@@ -180,6 +185,8 @@ namespace NexusIT.Core
                 case CommandType.PromoteEmployee: return Promote(cmd.target);
                 case CommandType.BuyPerk: return BuyPerk(cmd.defId);
                 case CommandType.AcceptContract: return AcceptContract(cmd.target);
+                case CommandType.ServiceDevice: return ServiceDevice(cmd.target);
+                case CommandType.BuyDronePad: return BuyDronePad();
                 default: return CommandResult.Fail("Unbekannter Befehl.");
             }
         }
@@ -196,7 +203,10 @@ namespace NexusIT.Core
             j.acceptedAtMinute = State.minute;
             j.deadlineMinute = State.minute + (6 + 4 * j.difficulty) * 60;
             j.computerId = pc.id;
-            Emit(SimEventType.JobAccepted, j.id, 0, $"Auftrag angenommen: {j.customer}. Das Gerät steht im Eingangsregal.", Tone.Good);
+            Emit(SimEventType.JobAccepted, j.id, 0, j.remote
+                ? $"Auftrag angenommen: {j.customer}. Die Lieferdrohne bringt das Gerät ins Eingangsregal."
+                : $"Auftrag angenommen: {j.customer}. Das Gerät steht im Eingangsregal.", Tone.Good);
+            if (j.remote) Emit(SimEventType.DroneFlight, j.id, 1, null, Tone.Neutral);
             Emit(SimEventType.ComputerSpawned, pc.id, 0, null, Tone.Neutral);
             return CommandResult.Ok();
         }
@@ -536,7 +546,7 @@ namespace NexusIT.Core
             job.rating = stars;
             State.stats.ratingSum += stars;
             State.stats.ratingCount++;
-            bool newRegular = stars >= 4 && !State.regulars.Contains(job.customer) && State.regulars.Count < Balance.MaxRegularCustomers;
+            bool newRegular = stars >= 4 && !job.remote && !State.regulars.Contains(job.customer) && State.regulars.Count < Balance.MaxRegularCustomers;
             if (newRegular) State.regulars.Add(job.customer);
 
             job.status = JobStatus.Delivered;
@@ -547,8 +557,9 @@ namespace NexusIT.Core
             GainXp(job.xpReward);
             RemoveComputer(pc);
             State.jobs.Remove(job);
+            if (job.remote) Emit(SimEventType.DroneFlight, job.id, 0, null, Tone.Neutral);
             Emit(SimEventType.JobFinished, job.id, pay,
-                $"{job.customer} holt das Gerät ab und zahlt {Money.Format(pay)}{(fast ? " (inkl. Expressbonus)" : "")}. Bewertung: {stars}/5" +
+                $"{(job.remote ? $"Die Drohne bringt das Gerät zu {job.customer}. Bezahlt:" : $"{job.customer} holt das Gerät ab und zahlt")} {Money.Format(pay)}{(fast ? " (inkl. Expressbonus)" : "")}. Bewertung: {stars}/5" +
                 (newRegular ? " – wird Stammkunde!" : "."), Tone.Good);
         }
 
@@ -823,11 +834,14 @@ namespace NexusIT.Core
             float repBonus = 1f + c.reputation / 400f;
             if (regular) repBonus += Balance.RegularBudgetBonusPercent / 100f;
             if (HasPerk(Perks.MasterWorkshop)) repBonus += 0.2f;
+            bool remote = !regular && c.dronePad && NextRange(0, 100) < Balance.RemoteJobChancePercent;
+            if (remote) repBonus += Balance.RemoteBudgetBonusPercent / 100f;
             long budget = (long)((40_00 + FaultValue(model, faults) * 1.6f + difficulty * 25_00) * repBonus);
             budget = budget / 500 * 500; // round to 5 euro
             string customer = regular
                 ? State.regulars[NextRange(0, State.regulars.Count)]
                 : Content.customerNames[NextRange(0, Content.customerNames.Count)];
+            if (remote) customer += $" ({RemoteTowns[NextRange(0, RemoteTowns.Length)]})";
 
             var job = new JobState
             {
@@ -840,6 +854,7 @@ namespace NexusIT.Core
                 budgetCents = budget,
                 xpReward = (30 + 20 * difficulty) * (HasPerk(Perks.MasterWorkshop) ? 125 : 100) / 100,
                 status = JobStatus.Offered,
+                remote = remote,
                 offeredUntilMinute = State.minute + Balance.OfferLifetimeMinutes,
                 computerId = 0,
             };
@@ -849,7 +864,7 @@ namespace NexusIT.Core
                 else job.faultyParts.Add(f.part);
             }
             State.jobs.Add(job);
-            Emit(SimEventType.JobOffered, job.id, budget, $"Neue Anfrage von {(regular ? "Stammkunde " : "")}{job.customer}: {model.name}.", Tone.Neutral);
+            Emit(SimEventType.JobOffered, job.id, budget, $"Neue Anfrage von {(regular ? "Stammkunde " : remote ? "Fernkunde " : "")}{job.customer}: {model.name}.", Tone.Neutral);
         }
 
         struct Fault

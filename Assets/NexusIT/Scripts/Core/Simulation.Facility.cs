@@ -85,6 +85,11 @@ namespace NexusIT.Core
                 {
                     w += DeviceWatts(Content.Device(d.defId));
                 }
+                foreach (var f in F.furniture)
+                {
+                    var def = Content.Furniture(f.defId);
+                    if (def != null) w += def.watts;
+                }
                 return w;
             }
         }
@@ -110,6 +115,7 @@ namespace NexusIT.Core
             var def = Content.Furniture(defId);
             if (def == null) { reason = "Unbekanntes Möbelstück."; return false; }
             if (!HasAnnex) { reason = "Erst den Anbau bauen."; return false; }
+            if (def.kind == FurnitureKind.RobotDock && HasRobot) { reason = "Ein Wartungsroboter reicht für den Raum."; return false; }
             Footprint(def, rot, out int sx, out int sz);
             if (x < 0 || z < 0 || x + sx > Balance.AnnexCellsX || z + sz > Balance.AnnexCellsZ) { reason = "Passt nicht in den Raum."; return false; }
             for (int cx = x; cx < x + sx; cx++)
@@ -137,6 +143,8 @@ namespace NexusIT.Core
         public string OfflineReason(RackDevice d)
         {
             if (F.breakerTripped) return "kein Strom (Sicherung)";
+            if (d.failed) return "Hardwaredefekt – reparieren";
+            if (F.overheated) return "Überhitzung – Notabschaltung";
             if (d.online) return null;
             bool cabled = false;
             int ports = PortCount(d.uid);
@@ -289,13 +297,16 @@ namespace NexusIT.Core
 
         void FacilityMinute()
         {
-            if (!HasAnnex || F.devices.Count == 0) return;
+            if (!HasAnnex) return;
+            if (F.devices.Count == 0 && F.furniture.Count == 0) return;
             CheckPower();
+            UpdateTemperature();
             if (!F.breakerTripped) F.energyWattMinutes += PowerLoad;
             UpdateNetwork();
 
             foreach (var d in F.devices) if (d.online) d.onlineMinutes++;
-            if (State.minute % 60 == 0) PayHosting();
+            RobotMinute();
+            if (State.minute % 60 == 0) { WearHour(); PayHosting(); }
         }
 
         void CheckPower()
@@ -311,7 +322,7 @@ namespace NexusIT.Core
         void UpdateNetwork()
         {
             var reach = new HashSet<int>();
-            if (!F.breakerTripped && HasAnnex)
+            if (!F.breakerTripped && !F.overheated && HasAnnex)
             {
                 var queue = new Queue<int>();
                 queue.Enqueue(RouterDeviceId);
@@ -324,7 +335,7 @@ namespace NexusIT.Core
                         int other = c.deviceA == node ? c.deviceB : c.deviceB == node ? c.deviceA : -1;
                         if (other < 0 || reach.Contains(other)) continue;
                         var od = DeviceByUid(other);
-                        if (od == null) continue;
+                        if (od == null || od.failed) continue;
                         reach.Add(other);
                         var def = Content.Device(od.defId);
                         if (def != null && def.kind == DeviceKind.Switch) queue.Enqueue(other);
@@ -349,7 +360,7 @@ namespace NexusIT.Core
                 else
                 {
                     // A tripped breaker already announced the outage once; no toast per server.
-                    string text = server && !F.breakerTripped ? $"{def.name} ist {(online ? "online" : "OFFLINE")}." : null;
+                    string text = server && !F.breakerTripped && !F.overheated && !d.failed ? $"{def.name} ist {(online ? "online" : "OFFLINE")}." : null;
                     Emit(SimEventType.ServerStatus, d.uid, online ? 1 : 0, text, online ? Tone.Good : Tone.Warning);
                 }
             }
@@ -365,6 +376,7 @@ namespace NexusIT.Core
                 d.onlineMinutes = 0;
             }
             if (total > 0 && HasPerk(Perks.DataCenterKnowHow)) total += total / 4;
+            if (total > 0 && F.throttled) total = total * Balance.ThrottleIncomePercent / 100;
             if (total > 0 && HasAdmin) total += total * Balance.AdminHostingBonusPercent / 100;
             if (total <= 0) return;
             F.hostingEarnedCents += total;

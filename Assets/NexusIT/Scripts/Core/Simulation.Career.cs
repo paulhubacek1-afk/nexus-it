@@ -101,13 +101,20 @@ namespace NexusIT.Core
                 int servers = NextRange(1, maxServers + 1);
                 long perServer = NextRange(40, 61) * 100;
                 if (HasPerk(Perks.DataCenterKnowHow)) perServer = perServer * 120 / 100;
+                bool sla = State.company.level >= 5 && NextRange(0, 100) < Balance.SlaChancePercent;
+                if (sla) perServer = perServer * (100 + Balance.SlaPayBonusPercent) / 100;
+                string customer = ContractCustomers[NextRange(0, ContractCustomers.Length)];
+                foreach (var o in State.contractOffers) if (o.customer == customer) customer = ContractCustomers[NextRange(0, ContractCustomers.Length)];
+                long perDay = servers * perServer / 50 * 50;
                 State.contractOffers.Add(new HostingContract
                 {
                     id = State.nextId++,
-                    customer = ContractCustomers[NextRange(0, ContractCustomers.Length)],
+                    customer = customer,
                     servers = servers,
-                    payPerDayCents = servers * perServer / 50 * 50,
+                    payPerDayCents = perDay,
                     days = NextRange(3, 8),
+                    slaPercent = sla ? Balance.SlaPercent : 0,
+                    penaltyPerHourCents = sla ? perDay / 6 / 50 * 50 : 0,
                 });
             }
             Emit(SimEventType.ContractsChanged, 0, 0, null, Tone.Neutral);
@@ -166,6 +173,13 @@ namespace NexusIT.Core
                     long pay = k.payPerDayCents * k.hoursUp / Math.Max(24, hours);
                     if (pay > 0) Earn(pay, $"Hosting-Vertrag {k.customer} ({k.hoursUp}/{hours} h verfügbar)");
                     if (k.hoursDown > 2) AddReputation(-2);
+                    if (k.slaPercent > 0 && k.hoursDown > 0)
+                    {
+                        long penalty = Math.Min(k.penaltyPerHourCents * k.hoursDown, k.payPerDayCents * 2);
+                        if (State.company.moneyCents >= penalty) Spend(penalty, $"SLA-Vertragsstrafe {k.customer} ({k.hoursDown} h Ausfall)");
+                        else MissedPayment(penalty, $"Die SLA-Vertragsstrafe an {k.customer}");
+                        Emit(SimEventType.ContractsChanged, k.id, 0, $"SLA verletzt: {k.customer} verlangt {Money.Format(penalty)} Vertragsstrafe für {k.hoursDown} h Ausfall.", Tone.Bad);
+                    }
                 }
                 k.uptimeHoursTotal += k.hoursUp;
                 k.hoursTotal += hours;
@@ -174,11 +188,12 @@ namespace NexusIT.Core
                 if (k.daysLeft > 0) continue;
 
                 State.contracts.RemoveAt(i);
-                bool good = k.hoursTotal == 0 || k.uptimeHoursTotal * 100 / k.hoursTotal >= 95;
+                int needed = k.slaPercent > 0 ? k.slaPercent : 95;
+                bool good = k.hoursTotal == 0 || k.uptimeHoursTotal * 100 / k.hoursTotal >= needed;
                 if (good)
                 {
                     AddReputation(2);
-                    GainXp(Balance.XpPerContractServer * k.servers * k.days / 3);
+                    GainXp(Balance.XpPerContractServer * k.servers * k.days / 3 * (k.slaPercent > 0 ? 2 : 1));
                 }
                 Emit(SimEventType.ContractsChanged, k.id, -1,
                     good ? $"Vertrag mit {k.customer} sauber erfüllt. Ruf steigt."

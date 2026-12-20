@@ -92,6 +92,7 @@ namespace NexusIT.Game
                     break;
                 case SimEventType.ServerStatus:
                 case SimEventType.PowerChanged:
+                case SimEventType.DataCenter:
                     foreach (var fv in _furniture.Values) if (fv != null) fv.RefreshStatus();
                     break;
             }

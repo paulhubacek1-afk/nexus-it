@@ -357,9 +357,70 @@ namespace NexusIT.EditorTools
             outLight.color = Palette.Daylight;
             outLight.intensity = 4f;
             outLight.shadows = LightShadows.None;
+            BuildDronePad(outside);
             var gd = door.gameObject.AddComponent<GarageDoor>();
             gd.outsideLight = outLight;
             Sign(garage, "KUNDENEINGANG", new Vector3(0, 2.35f, 4.0f), Quaternion.identity, 0.9f, Palette.TextDim);
+        }
+
+        /// <summary>Drone landing pad on the driveway (phase 6), hidden until bought.</summary>
+        static void BuildDronePad(Transform outside)
+        {
+            var root = new GameObject("Drone").transform;
+            root.SetParent(outside, false);
+            root.localPosition = new Vector3(2.9f, 0f, 6.6f);
+            var ctrl = root.gameObject.AddComponent<DroneController>();
+            var pad = new GameObject("Pad").transform;
+            pad.SetParent(root, false);
+            Prim.Cylinder(pad, "Plate", new Vector3(0, 0.02f, 0), new Vector3(1.5f, 0.02f, 1.5f), M("PadGrey", new Color(0.3f, 0.32f, 0.34f), 0.3f), false);
+            Prim.Cylinder(pad, "Ring", new Vector3(0, 0.025f, 0), new Vector3(1.35f, 0.02f, 1.35f), M("PadYellow", new Color(0.95f, 0.78f, 0.2f), 0.3f), false);
+            Prim.Cylinder(pad, "Inner", new Vector3(0, 0.03f, 0), new Vector3(1.2f, 0.02f, 1.2f), M("PadGrey", new Color(0.3f, 0.32f, 0.34f), 0.3f), false);
+            var hMat = M("PadWhite", new Color(0.92f, 0.92f, 0.9f), 0.3f);
+            Prim.Box(pad, "H_L", new Vector3(-0.2f, 0.045f, 0), new Vector3(0.08f, 0.01f, 0.55f), hMat, false);
+            Prim.Box(pad, "H_R", new Vector3(0.2f, 0.045f, 0), new Vector3(0.08f, 0.01f, 0.55f), hMat, false);
+            Prim.Box(pad, "H_M", new Vector3(0, 0.045f, 0), new Vector3(0.34f, 0.01f, 0.08f), hMat, false);
+            foreach (var a in new[] { 45f, 135f, 225f, 315f })
+            {
+                var p = Quaternion.Euler(0, a, 0) * new Vector3(0, 0, 0.72f);
+                Prim.Cylinder(pad, "PadLight", p + new Vector3(0, 0.05f, 0), new Vector3(0.06f, 0.03f, 0.06f), M("PadLight", Palette.Money, 0.5f, Palette.Money * 3f), false);
+            }
+
+            // The drone: body, four arms with rotors, landing skids, a parcel slung underneath.
+            var drone = new GameObject("Drone Body").transform;
+            drone.SetParent(pad, false);
+            drone.localPosition = new Vector3(0, 0.05f, 0);
+            var body = M("DroneBody", new Color(0.14f, 0.15f, 0.17f), 0.6f);
+            Prim.Box(drone, "Core", new Vector3(0, 0.22f, 0), new Vector3(0.32f, 0.1f, 0.32f), body, false);
+            Prim.Box(drone, "Cap", new Vector3(0, 0.29f, 0), new Vector3(0.2f, 0.05f, 0.2f), M("DroneAccent", Palette.Accent, 0.6f, Palette.Accent * 0.8f), false);
+            var rotors = new List<Spinner>();
+            foreach (var a in new[] { 45f, 135f, 225f, 315f })
+            {
+                var dir = Quaternion.Euler(0, a, 0) * Vector3.forward;
+                var arm = Prim.Box(drone, "Arm", dir * 0.28f + new Vector3(0, 0.22f, 0), new Vector3(0.05f, 0.03f, 0.4f), body, false);
+                arm.transform.localRotation = Quaternion.Euler(0, a, 0);
+                var hub = new GameObject("Rotor").transform;
+                hub.SetParent(drone, false);
+                hub.localPosition = dir * 0.46f + new Vector3(0, 0.27f, 0);
+                Prim.Cylinder(hub, "Motor", Vector3.zero, new Vector3(0.06f, 0.03f, 0.06f), body, false);
+                Prim.Box(hub, "Blade", new Vector3(0, 0.03f, 0), new Vector3(0.36f, 0.006f, 0.04f), M("Blade", new Color(0.8f, 0.82f, 0.85f), 0.4f), false);
+                var sp = hub.gameObject.AddComponent<Spinner>();
+                sp.axis = Vector3.up;
+                sp.degreesPerSecond = 0f;
+                sp.needsPower = false;
+                rotors.Add(sp);
+            }
+            foreach (var x in new[] { -0.14f, 0.14f })
+            {
+                Prim.Box(drone, "Skid", new Vector3(x, 0.02f, 0), new Vector3(0.02f, 0.02f, 0.38f), body, false);
+                Prim.Box(drone, "Strut", new Vector3(x, 0.1f, 0), new Vector3(0.015f, 0.16f, 0.015f), body, false);
+            }
+            var parcel = Prim.Box(drone, "Parcel", new Vector3(0, 0.1f, 0), new Vector3(0.26f, 0.14f, 0.2f), M("Cardboard", new Color(0.62f, 0.45f, 0.28f), 0.2f), false);
+            Prim.Box(parcel.transform, "Tape", new Vector3(0, 0.51f, 0), new Vector3(1.01f, 0.04f, 0.25f), M("Tape", new Color(0.8f, 0.72f, 0.55f), 0.4f), false);
+            ctrl.pad = pad;
+            ctrl.drone = drone;
+            ctrl.parcel = parcel.transform;
+            ctrl.rotors = rotors.ToArray();
+            pad.gameObject.SetActive(false);
         }
 
         /// <summary>Nine certificate frames on the left wall between desk and window, shown as career perks are unlocked.</summary>
@@ -764,6 +825,19 @@ namespace NexusIT.EditorTools
             var fb = fuse.AddComponent<FuseBoxView>();
             fb.lamp = lamp.GetComponent<Renderer>();
 
+            // Server-room monitor on the left wall: temperature, heat vs. cooling, failures (phase 6)
+            var mon = new GameObject("Server Room Monitor");
+            mon.transform.SetParent(t, false);
+            mon.transform.SetPositionAndRotation(new Vector3(2.96f, 1.6f, z0 - 2.0f), Quaternion.Euler(0, -90, 0));
+            var mt = mon.transform;
+            var monFrame = Prim.Box(mt, "Frame", new Vector3(0, 0, 0.02f), new Vector3(1.04f, 0.64f, 0.04f), M("MonitorFrame", Palette.Accent * 0.5f, 0.4f, Palette.Accent * 0.6f));
+            Prim.Box(mt, "Screen", new Vector3(0, 0, 0.041f), new Vector3(0.98f, 0.58f, 0.004f), M("MonitorScreen", new Color(0.02f, 0.03f, 0.04f), 0.8f), false);
+            var monText = WorldText(mt, "Text", "", new Vector3(0, 0, 0.045f), Quaternion.Euler(0, 180, 0), new Vector2(0.94f, 0.56f), 1.0f, Palette.Text);
+            monText.alignment = TMPro.TextAlignmentOptions.Center;
+            var monitor = mon.AddComponent<ServerRoomMonitor>();
+            monitor.text = monText;
+            monitor.frame = monFrame.GetComponent<Renderer>();
+
             // Build-mode grid overlay (switched on only while placing furniture)
             var grid = new GameObject("Build Grid");
             grid.transform.SetParent(t, false);
@@ -857,6 +931,7 @@ namespace NexusIT.EditorTools
             EditorUtility.SetDirty(world);
             sys.AddComponent<FacilityController>();
             sys.AddComponent<StaffController>();
+            sys.AddComponent<RobotController>();
             var cables = sys.AddComponent<CableController>();
             cables.Configure(hold, interactor);
             EditorUtility.SetDirty(cables);

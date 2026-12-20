@@ -79,6 +79,19 @@ Assets/NexusIT/Tests/EditMode   NUnit-Tests der Simulation
   (online im Netzwerk), morgens wird anteilig nach verfügbaren Stunden bezahlt.
 - `CertificateWall` zeigt pro Freischaltung eine Urkunde in der Garage.
 
+## Rechenzentrum (Phase 6)
+
+- `Simulation.DataCenter.cs`: Klima, Verschleiß, Reparatur, Wartungsroboter, Drohnen-Landeplatz.
+  - Jede Spielminute nähert sich `roomTempC` dem Zielwert `22 °C + (Abwärme − Kühlung) × 0,012` an (Zeitkonstante 45 min).
+  - Stündlich verlieren laufende Geräte Zustand (`health`); unter 70 % können sie ausfallen (`failed`).
+    Ausgefallene oder überhitzte Geräte leiten kein Netzwerk weiter (`UpdateNetwork`).
+  - Der Roboter ist ein kleiner Zustandsautomat (`RobotStatus`: Docked → Moving → Working → Returning) im Spielstand.
+    `RobotController` (Szene) fährt den sichtbaren Roboter per Breitensuche über freie Rasterzellen.
+  - Fernaufträge sind normale Aufträge mit `remote = true`; `SimEventType.DroneFlight` startet die Flug-Animation
+    im `DroneController`.
+- Möbel haben jetzt `watts` und `coolingWatts`; Kühlgeräte und die Roboter-Ladestation belasten den Stromkreis.
+- SLA: `HostingContract.slaPercent` und `penaltyPerHourCents`, abgerechnet morgens in `ContractsMorning`.
+
 ## Vorbereitung für Multiplayer (Phase 9)
 
 Die Trennung ist so gebaut, dass NEXUS CONNECT keinen Umbau der Spiellogik braucht:

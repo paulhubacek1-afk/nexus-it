@@ -53,6 +53,12 @@ namespace NexusIT.Core
                     description = "Ein weiterer Reparaturplatz mit Diagnose-Monitor. Mehr Werkbänke = mehr Geräte gleichzeitig." },
                 new FurnitureDef { id = "furn_rack", name = "Server-Rack (4 Einschübe)", kind = FurnitureKind.ServerRack, sizeX = 1, sizeZ = 1, priceCents = 450_00, minLevel = 3,
                     description = "Nimmt bis zu vier Switches oder Server auf." },
+                new FurnitureDef { id = "furn_fan", name = "Standventilator", kind = FurnitureKind.Cooling, sizeX = 1, sizeZ = 1, priceCents = 150_00, minLevel = 3,
+                    watts = 50, coolingWatts = 500, description = "Bewegt warme Luft weg von den Racks. Kühlt etwa 500 W Abwärme." },
+                new FurnitureDef { id = "furn_ac", name = "Klimagerät", kind = FurnitureKind.Cooling, sizeX = 1, sizeZ = 1, priceCents = 1_800_00, minLevel = 5,
+                    watts = 450, coolingWatts = 2_200, description = "Echte Kühlung für einen Serverraum: etwa 2.200 W Abwärme. Braucht selbst Strom." },
+                new FurnitureDef { id = "furn_robot", name = "Wartungsroboter mit Ladestation", kind = FurnitureKind.RobotDock, sizeX = 1, sizeZ = 1, priceCents = 3_500_00, minLevel = 6,
+                    watts = 60, description = "Fährt selbstständig zu defekten oder verschlissenen Servern und repariert sie – zum halben Teilepreis." },
             });
 
             c.devices.AddRange(new[]

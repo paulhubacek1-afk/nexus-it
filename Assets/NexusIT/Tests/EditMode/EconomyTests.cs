@@ -190,7 +190,7 @@ namespace NexusIT.Tests
             s.facility = null;
             s.saveVersion = 1;
             var loaded = new Simulation(s, DefaultContent.Build());
-            Assert.AreEqual(5, loaded.State.saveVersion);
+            Assert.AreEqual(6, loaded.State.saveVersion);
             Assert.IsNotNull(loaded.State.facility?.cables);
             Assert.AreEqual(System.Enum.GetValues(typeof(PartType)).Length, loaded.State.marketPercent.Count);
             Assert.AreEqual(100, loaded.MarketPercent(PartType.Cpu));

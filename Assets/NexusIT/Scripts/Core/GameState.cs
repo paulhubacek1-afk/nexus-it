@@ -82,6 +82,7 @@ namespace NexusIT.Core
         public bool regular;            // a regular customer: pays a bit more, expects good work
         public int rating;              // 1..5 stars after delivery
         public OsState faultOs = OsState.Ok;
+        public bool remote;             // phase 6: far-away customer, the drone brings and returns the device
     }
 
     [Serializable]
@@ -106,6 +107,7 @@ namespace NexusIT.Core
         public int loansTaken;
         public int seizures;
 
+        public bool dronePad;           // phase 6: delivery drone pad in front of the garage
         public int xpSpent;             // XP spent in the career shop; the level counts all XP ever earned
         public List<string> perks = new List<string>();
     }
@@ -131,6 +133,8 @@ namespace NexusIT.Core
         public int slot;
         public bool online;         // last computed network state (for change events)
         public int onlineMinutes;   // online minutes in the current billing hour
+        public float health = 100f; // phase 6: wear; below 70 the device can fail
+        public bool failed;         // hardware failure: offline until repaired
     }
 
     /// <summary>A patch cable between two ports. Device 0 is the building's fiber router.</summary>
@@ -154,7 +158,17 @@ namespace NexusIT.Core
         public long hostingEarnedCents;
         public long hostingTodayCents;
         public bool firstServerOnline;
+
+        // Phase 6: server room climate and the maintenance robot.
+        public float roomTempC = Balance.AmbientTempC;
+        public bool throttled, overheated;
+        public RobotStatus robotStatus;
+        public int robotTarget;             // device uid
+        public long robotPhaseEnd;
+        public bool robotNoMoneyWarned;
     }
+
+    public enum RobotStatus { Docked, Moving, Working, Returning }
 
     public enum EmployeeRole { Technician, ServerAdmin }
     public enum EmployeeStatus { OffDuty, Idle, Working, Resting, Training, Blocked }
@@ -196,6 +210,8 @@ namespace NexusIT.Core
         public int hoursUp, hoursDown;          // since the last morning
         public int uptimeHoursTotal, hoursTotal;
         public bool down;
+        public int slaPercent;                  // phase 6: 0 = none, else guaranteed availability
+        public long penaltyPerHourCents;        // SLA penalty per hour of outage
     }
 
     [Serializable]
@@ -220,7 +236,7 @@ namespace NexusIT.Core
     [Serializable]
     public class GameState
     {
-        public int saveVersion = 5;
+        public int saveVersion = 6;
         public int seed;
         public uint rng;
         public long minute;             // game time in minutes since day 1, 00:00

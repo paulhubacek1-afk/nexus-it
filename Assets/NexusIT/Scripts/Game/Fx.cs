@@ -128,5 +128,55 @@ namespace NexusIT.Game
             r.receiveShadows = false;
             return ps;
         }
+
+        /// <summary>Rising dark smoke from a failed device.</summary>
+        public static void Smoke(Vector3 pos)
+        {
+            if (Instance == null || Instance.soft == null) return;
+            var ps = Make("Smoke", pos, Instance.soft);
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.2f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.25f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.06f, 0.14f);
+            main.startColor = new Color(0.18f, 0.18f, 0.2f, 0.55f);
+            main.gravityModifier = -0.04f;
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.04f;
+            var size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 0.6f, 1, 2.2f));
+            Burst(ps, 6);
+        }
+
+        /// <summary>A faint stream of cool air from an air conditioner vent (looping, local to the unit).</summary>
+        public static ParticleSystem CreateCold(Transform parent, Vector3 localPos)
+        {
+            if (Instance == null || Instance.soft == null) return null;
+            var go = new GameObject("Cold Air");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.loop = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.4f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.45f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.18f);
+            main.startColor = new Color(0.75f, 0.92f, 1f, 0.08f);
+            main.gravityModifier = 0.05f;
+            main.maxParticles = 40;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var emission = ps.emission;
+            emission.rateOverTime = 12f;
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(0.45f, 0.1f, 0.02f);
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = Instance.soft;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ps.Play();
+            return ps;
+        }
     }
 }

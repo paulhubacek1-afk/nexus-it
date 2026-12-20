@@ -193,6 +193,8 @@ MonoBehaviour:
       minLevel: 3
       description: "Ein weiterer Reparaturplatz mit Diagnose-Monitor. Mehr Werkb\xE4nke
         = mehr Ger\xE4te gleichzeitig."
+      watts: 0
+      coolingWatts: 0
     - id: furn_rack
       name: "Server-Rack (4 Einsch\xFCbe)"
       kind: 1
@@ -201,6 +203,40 @@ MonoBehaviour:
       priceCents: 45000
       minLevel: 3
       description: Nimmt bis zu vier Switches oder Server auf.
+      watts: 0
+      coolingWatts: 0
+    - id: furn_fan
+      name: Standventilator
+      kind: 2
+      sizeX: 1
+      sizeZ: 1
+      priceCents: 15000
+      minLevel: 3
+      description: "Bewegt warme Luft weg von den Racks. K\xFChlt etwa 500 W Abw\xE4rme."
+      watts: 50
+      coolingWatts: 500
+    - id: furn_ac
+      name: "Klimager\xE4t"
+      kind: 2
+      sizeX: 1
+      sizeZ: 1
+      priceCents: 180000
+      minLevel: 5
+      description: "Echte K\xFChlung f\xFCr einen Serverraum: etwa 2.200 W Abw\xE4rme.
+        Braucht selbst Strom."
+      watts: 450
+      coolingWatts: 2200
+    - id: furn_robot
+      name: Wartungsroboter mit Ladestation
+      kind: 3
+      sizeX: 1
+      sizeZ: 1
+      priceCents: 350000
+      minLevel: 6
+      description: "F\xE4hrt selbstst\xE4ndig zu defekten oder verschlissenen Servern
+        und repariert sie \u2013 zum halben Teilepreis."
+      watts: 60
+      coolingWatts: 0
     devices:
     - id: dev_switch8
       name: Switch 8-Port

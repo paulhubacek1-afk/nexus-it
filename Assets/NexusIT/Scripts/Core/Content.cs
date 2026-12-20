@@ -32,7 +32,7 @@ namespace NexusIT.Core
         public string description;
     }
 
-    public enum FurnitureKind { Workbench, ServerRack }
+    public enum FurnitureKind { Workbench, ServerRack, Cooling, RobotDock }
 
     /// <summary>Furniture for the annex grid. Size in grid cells (1 m) before rotation.</summary>
     [Serializable]
@@ -45,6 +45,8 @@ namespace NexusIT.Core
         public long priceCents;
         public int minLevel;
         public string description;
+        public int watts;           // electrical load on the annex circuit (phase 6)
+        public int coolingWatts;    // heat this unit removes from the server room (phase 6)
     }
 
     public enum DeviceKind { Switch, Server }

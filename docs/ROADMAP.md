@@ -44,10 +44,15 @@ Verfügbarkeit). Jede Freischaltung hängt als Urkunde an der Garagenwand.
 Offen für später: Zweige Web, Software und KI mit eigenen Auftragstypen, sobald es die Systeme dafür gibt (Phase 7);
 Werkzeug-Freischaltungen, die neue Arbeitsschritte bringen (z. B. Messgeräte).
 
-## Phase 6 – Rechenzentrum, Drohnen und Roboter
+## Phase 6 – Rechenzentrum, Drohnen und Roboter ✅
 
-- Serverräume mit Kühlung, Stromkosten, Ausfällen und SLA-Verträgen.
-- Lieferdrohnen und Wartungsroboter als Automatisierung.
+Der Anbau wird zum kleinen Rechenzentrum: Raumtemperatur aus Abwärme minus Kühlung (Standventilator, Klimagerät),
+Drosselung ab 35 °C, Notabschaltung ab 45 °C. Server verschleißen (bei Hitze schneller) und fallen aus; der Spieler
+repariert oder wartet sie am Rack. SLA-Verträge zahlen mehr, kosten aber Vertragsstrafe pro Ausfallstunde.
+Automatisierung: Wartungsroboter mit Ladestation (fährt selbst zu defekten Servern) und Lieferdrohne mit Landeplatz
+(bringt Fernkunden, die mehr zahlen). Ein Monitor an der Wand zeigt den Zustand des Serverraums.
+
+Offen für später: eigenes Rechenzentrums-Gebäude mit mehr Fläche, USV/Notstrom, Drohnen für Teile-Expresslieferungen.
 
 ## Phase 7 – Software, Anti-Cheat und KI-Labor
 

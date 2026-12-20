@@ -382,6 +382,25 @@ namespace NexusIT.Game
                     else Show(Tab.Build);
                 }, 220, 56, accent: true);
             }
+            // Delivery drone (phase 6)
+            var drone = Row(110);
+            if (c.dronePad)
+                Text(drone, "<b>Lieferdrohne</b>  <size=16><color=" + Palette.Rich(Palette.Money) + ">startklar</color></size>\n<size=17><color=" + Palette.Rich(Palette.TextDim) +
+                            $">Fernkunden aus ganz Österreich: Die Drohne holt ihre Geräte ab und bringt sie zurück. Sie zahlen {Balance.RemoteBudgetBonusPercent} % mehr.</color></size>", 20, Palette.Text, -1, 1);
+            else
+            {
+                Text(drone, "<b>Lieferdrohne mit Landeplatz</b>\n<size=17><color=" + Palette.Rich(Palette.TextDim) +
+                            $">Ein Landeplatz vor dem Garagentor. Bringt Fernkunden, die {Balance.RemoteBudgetBonusPercent} % mehr zahlen – die Drohne holt und bringt ihre Geräte.</color></size>\n" +
+                            $"{req(c.moneyCents >= Balance.DronePadCostCents, Money.Format(Balance.DronePadCostCents))}   {req(c.level >= Balance.DronePadMinLevel, "Firmenlevel " + Balance.DronePadMinLevel)}", 19, Palette.Text, -1, 1);
+                var db = UiKit.Button(drone, "Kaufen", () =>
+                {
+                    var r = GameRoot.Instance.Execute(Command.BuyDronePad());
+                    if (r.ok) Close();
+                    else Show(Tab.Build);
+                }, 220, 56, accent: true);
+                db.interactable = c.moneyCents >= Balance.DronePadCostCents && c.level >= Balance.DronePadMinLevel;
+            }
+
             if (!sim.HasAnnex)
             {
                 Note("Möbel frei platzieren, Server-Racks, Switches und Server gibt es mit dem Anbau.");
@@ -396,7 +415,9 @@ namespace NexusIT.Game
                 int placed = 0;
                 foreach (var pf in s.facility.furniture) if (pf.defId == f.id) placed++;
                 var row = Row(80);
-                Text(row, $"<b>{f.name}</b>  <size=16><color={Palette.Rich(Palette.TextDim)}>{f.sizeX}×{f.sizeZ} m{(placed > 0 ? $" · aufgestellt: {placed}" : "")}</color></size>\n<size=17><color={Palette.Rich(Palette.TextDim)}>{f.description}</color></size>", 20, Palette.Text, -1, 1);
+                string extra = f.coolingWatts > 0 ? $" · kühlt {f.coolingWatts} W · {f.watts} W Strom" : f.watts > 0 ? $" · {f.watts} W Strom" : "";
+                if (c.level < f.minLevel) extra += $" · <color={Palette.Rich(Palette.Warning)}>ab Level {f.minLevel}</color>";
+                Text(row, $"<b>{f.name}</b>  <size=16><color={Palette.Rich(Palette.TextDim)}>{f.sizeX}×{f.sizeZ} m{extra}{(placed > 0 ? $" · aufgestellt: {placed}" : "")}</color></size>\n<size=17><color={Palette.Rich(Palette.TextDim)}>{f.description}</color></size>", 20, Palette.Text, -1, 1);
                 Text(row, Money.Format(f.priceCents), 20, Palette.Money, 130);
                 string id = f.id;
                 bool can = c.moneyCents >= f.priceCents && c.level >= f.minLevel;
@@ -443,14 +464,38 @@ namespace NexusIT.Game
             }, 330, 56, accent: more);
             up2.interactable = more && c.moneyCents >= Balance.CircuitUpgradeCents[next];
 
+            // Climate (phase 6)
+            var climate = Row(96);
+            float temp = f2.roomTempC;
+            Color tc = temp >= Balance.ThrottleTempC ? Palette.Warning : temp >= 30f ? new Color(1f, 0.8f, 0.3f) : Palette.Money;
+            string climateState = f2.overheated ? $"<color={Palette.Rich(Palette.Warning)}>NOTABSCHALTUNG – Server aus bis unter {Balance.RestartTempC:0} °C</color>"
+                : f2.throttled ? $"<color={Palette.Rich(Palette.Warning)}>gedrosselt: Hosting nur {Balance.ThrottleIncomePercent} %</color>"
+                : "normal";
+            Text(climate, $"Raumtemperatur: <color={Palette.Rich(tc)}><b>{temp:0.0} °C</b></color> (Ziel {sim.TargetTempC:0} °C) · {climateState}\n" +
+                          $"<size=17><color={Palette.Rich(Palette.TextDim)}>Abwärme {sim.HeatWatts} W, Kühlung {sim.CoolingWatts} W. Ab {Balance.ThrottleTempC:0} °C drosseln die Server, ab {Balance.ShutdownTempC:0} °C schalten sie ab. " +
+                          $"Hitze lässt die Hardware schneller verschleißen.</color></size>", 19, Palette.Text, -1, 1);
+
             if (f2.devices.Count == 0) Note("Noch keine Geräte eingebaut.");
             foreach (var d in f2.devices)
             {
                 var def = sim.Content.Device(d.defId);
                 string reason = sim.OfflineReason(d);
                 string state = reason == null ? $"<color={Palette.Rich(Palette.Money)}>ONLINE</color>" : $"<color={Palette.Rich(Palette.Warning)}>OFFLINE</color> – {reason}";
-                Note($"{def?.name} · Rack-Einschub {d.slot + 1} · {state}");
+                long cost = sim.ServiceCost(d);
+                var row = Row(56);
+                Text(row, $"{def?.name} · Einschub {d.slot + 1} · {state}", 18, Palette.Text, -1, 1);
+                Text(row, $"Zustand {Bar(d.health, 8)} {d.health:0} %", 17, d.health < 60f ? Palette.Warning : Palette.TextDim, 250);
+                if (cost <= 0) continue;
+                int uid = d.uid;
+                var b = UiKit.Button(row, d.failed ? $"Reparieren {Money.Format(cost)}" : $"Warten {Money.Format(cost)}", () =>
+                {
+                    var r = GameRoot.Instance.Execute(Command.ServiceDevice(uid));
+                    if (r.ok) Sfx.Play(SfxId.Confirm);
+                    Show(Tab.Build);
+                }, 230, 44, accent: d.failed);
+                b.interactable = c.moneyCents >= cost;
             }
+            if (sim.HasRobot) Note($"Wartungsroboter: {RobotController.StatusText()}. Er repariert defekte Server und wartet alle unter {Balance.RobotServiceBelowHealth:0} % zum halben Teilepreis.");
         }
 
         static string Bar(float value, int width = 10)
@@ -564,6 +609,9 @@ namespace NexusIT.Game
             }
         }
 
+        static string Sla(HostingContract k) =>
+            k.slaPercent > 0 ? $"  <size=15><color={Palette.Rich(Palette.Warning)}>SLA {k.slaPercent} %</color></size>" : "";
+
         void BuildContracts(Simulation sim)
         {
             var s = sim.State;
@@ -577,7 +625,7 @@ namespace NexusIT.Game
                 var row = Row(80);
                 int hours = k.hoursUp + k.hoursDown;
                 string state = k.down ? $"<color={Palette.Rich(Palette.Warning)}>AUSFALL – Server nicht erreichbar</color>" : $"<color={Palette.Rich(Palette.Money)}>läuft</color>";
-                Text(row, $"<b>{k.customer}</b>\n<size=16><color={Palette.Rich(Palette.TextDim)}>{k.servers} Server · noch {k.daysLeft} Tag(e)</color></size>", 19, Palette.Text, 330);
+                Text(row, $"<b>{k.customer}</b>{Sla(k)}\n<size=16><color={Palette.Rich(Palette.TextDim)}>{k.servers} Server · noch {k.daysLeft} Tag(e)</color></size>", 19, Palette.Text, 330);
                 Text(row, $"{state}\n<size=16><color={Palette.Rich(Palette.TextDim)}>heute {k.hoursUp}/{hours} h verfügbar</color></size>", 18, Palette.Text, -1, 1);
                 Text(row, $"<b>{Money.Format(k.payPerDayCents)}</b>\n<size=15><color={Palette.Rich(Palette.TextDim)}>pro Tag</color></size>", 20, Palette.Money, 150);
             }
@@ -585,7 +633,8 @@ namespace NexusIT.Game
             {
                 var row = Row(80);
                 bool ok = free >= k.servers;
-                Text(row, $"<b>{k.customer}</b>  <size=15><color={Palette.Rich(Palette.Accent)}>ANGEBOT</color></size>\n<size=16><color={Palette.Rich(Palette.TextDim)}>{k.servers} Server für {k.days} Tage</color></size>", 19, Palette.Text, 330);
+                Text(row, $"<b>{k.customer}</b>  <size=15><color={Palette.Rich(Palette.Accent)}>ANGEBOT</color></size>{Sla(k)}\n<size=16><color={Palette.Rich(Palette.TextDim)}>{k.servers} Server für {k.days} Tage" +
+                          (k.slaPercent > 0 ? $" · Strafe {Money.Format(k.penaltyPerHourCents)} pro Ausfallstunde" : "") + "</color></size>", 19, Palette.Text, 330);
                 Text(row, ok ? $"<color={Palette.Rich(Palette.TextDim)}>Genug freie Server online.</color>"
                              : $"<color={Palette.Rich(Palette.Warning)}>Braucht {k.servers} freie Server online (frei: {System.Math.Max(0, free)}).</color>", 17, Palette.Text, -1, 1);
                 Text(row, $"<b>{Money.Format(k.payPerDayCents)}</b>\n<size=15><color={Palette.Rich(Palette.TextDim)}>pro Tag</color></size>", 20, Palette.Money, 150);

@@ -28,6 +28,8 @@ namespace NexusIT.Game
             v.uid = f.uid;
             v._def = def;
             if (def.kind == FurnitureKind.Workbench) v.BuildWorkbench(f.spot);
+            else if (def.kind == FurnitureKind.Cooling) { if (def.coolingWatts >= 1000) v.BuildAirCon(); else v.BuildFan(); }
+            else if (def.kind == FurnitureKind.RobotDock) v.BuildDock();
             else v.BuildRack();
             return v;
         }
@@ -36,7 +38,17 @@ namespace NexusIT.Game
 
         public override string Subtitle => _def == null ? null
             : _def.kind == FurnitureKind.Workbench ? $"Reparaturplatz {(_anchor != null ? _anchor.index + 1 : 0)}"
+            : _def.kind == FurnitureKind.Cooling ? CoolingStatus()
+            : _def.kind == FurnitureKind.RobotDock ? RobotController.StatusText()
             : "Server-Rack · Geräte an freien Einschüben einbauen";
+
+        string CoolingStatus()
+        {
+            var sim = GameRoot.Instance?.Sim;
+            if (sim == null) return null;
+            return sim.State.facility.breakerTripped ? "Kein Strom – kühlt nicht"
+                : $"Kühlt {_def.coolingWatts} W · braucht {_def.watts} W · Raum {sim.State.facility.roomTempC:0.0} °C";
+        }
 
         public override void GetOptions(List<InteractOption> o)
         {
@@ -123,6 +135,80 @@ namespace NexusIT.Game
             Prim.Box(transform, "RailL", new Vector3(-w / 2 + 0.035f, h / 2, FrontZ - 0.02f), new Vector3(0.025f, h - 0.1f, 0.02f), rail, false);
             Prim.Box(transform, "RailR", new Vector3(w / 2 - 0.035f, h / 2, FrontZ - 0.02f), new Vector3(0.025f, h - 0.1f, 0.02f), rail, false);
             Prim.Box(transform, "Brand", new Vector3(0, h - 0.07f, FrontZ), new Vector3(0.3f, 0.04f, 0.01f), Mats.Get(Palette.Accent, Palette.Accent * 1.2f, 0.5f), false);
+        }
+
+        void BuildFan()
+        {
+            var plastic = Mats.Get(new Color(0.86f, 0.87f, 0.88f), 0.4f);
+            var grey = Mats.Get(Palette.Shadow * 1.8f, 0.4f);
+            Prim.Cylinder(transform, "Foot", new Vector3(0, 0.02f, 0), new Vector3(0.42f, 0.02f, 0.42f), grey);
+            Prim.Cylinder(transform, "Pole", new Vector3(0, 0.6f, 0), new Vector3(0.05f, 0.58f, 0.05f), plastic, false);
+            var head = new GameObject("Head").transform;
+            head.SetParent(transform, false);
+            head.localPosition = new Vector3(0, 1.22f, 0.02f);
+            Prim.Box(head, "Motor", new Vector3(0, 0, -0.1f), new Vector3(0.14f, 0.14f, 0.16f), plastic, false);
+            var cage = Mats.Get(new Color(0.75f, 0.77f, 0.8f), 0.6f);
+            for (int i = 0; i < 6; i++)
+            {
+                var ring = Prim.Box(head, "Grille", new Vector3(0, 0, 0.03f), new Vector3(0.56f, 0.012f, 0.012f), cage, false);
+                ring.transform.localRotation = Quaternion.Euler(0, 0, i * 30f);
+            }
+            Prim.Cylinder(head, "Rim", new Vector3(0, 0, 0f), new Vector3(0.58f, 0.01f, 0.58f), cage, false).transform.localRotation = Quaternion.Euler(90, 0, 0);
+            var rotor = new GameObject("Rotor").transform;
+            rotor.SetParent(head, false);
+            rotor.localPosition = new Vector3(0, 0, -0.01f);
+            var blade = Mats.Get(new Color(0.35f, 0.7f, 0.95f), 0.5f);
+            for (int i = 0; i < 3; i++)
+            {
+                var b = Prim.Box(rotor, "Blade", new Vector3(0, 0.12f, 0), new Vector3(0.12f, 0.22f, 0.01f), blade, false);
+                var pivot = new GameObject("BladePivot").transform;
+                pivot.SetParent(rotor, false);
+                pivot.localRotation = Quaternion.Euler(0, 0, i * 120f);
+                b.transform.SetParent(pivot, false);
+            }
+            Prim.Sphere(rotor, "Hub", Vector3.zero, new Vector3(0.07f, 0.07f, 0.05f), plastic);
+            var spin = rotor.gameObject.AddComponent<Spinner>();
+            spin.degreesPerSecond = 900f;
+            spin.axis = Vector3.forward;
+            var col = gameObject.AddComponent<BoxCollider>();
+            col.center = new Vector3(0, 0.8f, 0);
+            col.size = new Vector3(0.6f, 1.6f, 0.4f);
+        }
+
+        void BuildAirCon()
+        {
+            var body = Mats.Get(new Color(0.93f, 0.94f, 0.95f), 0.45f);
+            var dark = Mats.Get(Palette.Shadow * 1.5f, 0.3f);
+            Prim.Box(transform, "Body", new Vector3(0, 0.88f, -0.05f), new Vector3(0.6f, 1.76f, 0.4f), body);
+            for (int i = 0; i < 9; i++)
+                Prim.Box(transform, "Vent", new Vector3(0, 1.25f + i * 0.045f, 0.152f), new Vector3(0.5f, 0.012f, 0.01f), dark, false);
+            for (int i = 0; i < 6; i++)
+                Prim.Box(transform, "Intake", new Vector3(0, 0.18f + i * 0.05f, 0.152f), new Vector3(0.5f, 0.015f, 0.01f), dark, false);
+            Prim.Box(transform, "Panel", new Vector3(0, 0.92f, 0.151f), new Vector3(0.3f, 0.16f, 0.01f), Mats.Get(new Color(0.04f, 0.06f, 0.08f), 0.8f), false);
+            var textGo = new GameObject("Display");
+            textGo.transform.SetParent(transform, false);
+            textGo.transform.localPosition = new Vector3(0, 0.92f, 0.158f);
+            textGo.transform.localRotation = Quaternion.Euler(0, 180, 0);
+            var text = textGo.AddComponent<TextMeshPro>();
+            text.rectTransform.sizeDelta = new Vector2(0.28f, 0.14f);
+            text.fontSize = 0.7f;
+            text.alignment = TextAlignmentOptions.Center;
+            text.color = new Color(0.4f, 0.9f, 1f);
+            text.text = "--";
+            var disp = gameObject.AddComponent<TempDisplay>();
+            disp.text = text;
+            Prim.Box(transform, "Brand", new Vector3(0, 1.66f, 0.152f), new Vector3(0.18f, 0.03f, 0.01f), Mats.Get(Palette.Accent, Palette.Accent, 0.5f), false);
+            Fx.CreateCold(transform, new Vector3(0, 1.45f, 0.2f));
+        }
+
+        void BuildDock()
+        {
+            var steel = Mats.Get(Palette.Metal * 0.9f, 0.45f);
+            Prim.Box(transform, "Plate", new Vector3(0, 0.02f, 0.05f), new Vector3(0.8f, 0.04f, 0.8f), Mats.Get(new Color(0.18f, 0.2f, 0.22f), 0.3f));
+            Prim.Box(transform, "Stripe", new Vector3(0, 0.042f, 0.42f), new Vector3(0.8f, 0.004f, 0.06f), Mats.Get(Palette.Warning * 0.9f, 0.3f), false);
+            Prim.Box(transform, "Pillar", new Vector3(0, 0.45f, -0.36f), new Vector3(0.36f, 0.9f, 0.08f), steel);
+            Prim.Box(transform, "Contacts", new Vector3(0, 0.25f, -0.31f), new Vector3(0.2f, 0.05f, 0.03f), Mats.Get(new Color(0.85f, 0.65f, 0.2f), 0.7f), false);
+            Prim.Box(transform, "Led", new Vector3(0, 0.8f, -0.315f), new Vector3(0.18f, 0.03f, 0.01f), Mats.Get(Palette.Money, Palette.Money * 2.5f, 0.5f), false);
         }
 
         public static float SlotY(int slot) => SlotBaseY + slot * SlotPitch;
