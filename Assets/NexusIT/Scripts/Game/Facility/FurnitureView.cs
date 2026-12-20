@@ -30,6 +30,8 @@ namespace NexusIT.Game
             if (def.kind == FurnitureKind.Workbench) v.BuildWorkbench(f.spot);
             else if (def.kind == FurnitureKind.Cooling) { if (def.coolingWatts >= 1000) v.BuildAirCon(); else v.BuildFan(); }
             else if (def.kind == FurnitureKind.RobotDock) v.BuildDock();
+            else if (def.kind == FurnitureKind.DevDesk) v.BuildDevDesk();
+            else if (def.kind == FurnitureKind.GpuCluster) v.BuildGpu();
             else v.BuildRack();
             return v;
         }
@@ -40,7 +42,28 @@ namespace NexusIT.Game
             : _def.kind == FurnitureKind.Workbench ? $"Reparaturplatz {(_anchor != null ? _anchor.index + 1 : 0)}"
             : _def.kind == FurnitureKind.Cooling ? CoolingStatus()
             : _def.kind == FurnitureKind.RobotDock ? RobotController.StatusText()
+            : _def.kind == FurnitureKind.DevDesk ? DeskStatus()
+            : _def.kind == FurnitureKind.GpuCluster ? GpuStatus()
             : "Server-Rack · Geräte an freien Einschüben einbauen";
+
+        string DeskStatus()
+        {
+            var sim = GameRoot.Instance?.Sim;
+            if (sim == null) return null;
+            foreach (var e in sim.State.employees)
+                if (e.role == EmployeeRole.Developer && sim.DeveloperDesk(e)?.uid == uid) return $"{e.name} · {Simulation.StatusText(e)}";
+            return "Frei · Entwickler im Terminal (Personal) einstellen";
+        }
+
+        string GpuStatus()
+        {
+            var sim = GameRoot.Instance?.Sim;
+            if (sim == null) return null;
+            var sw = sim.State.software;
+            var r = sim.NextResearch;
+            if (sim.ResearchPerHour == 0) return "Kein Strom oder Notabschaltung – rechnet nicht";
+            return sw.researching && r != null ? $"Forscht: {r.name} ({sw.researchPoints:0}/{r.points})" : $"Bereit · {Balance.GpuPointsPerHour} Punkte/h · KI-Labor im Terminal (Software)";
+        }
 
         string CoolingStatus()
         {
@@ -209,6 +232,71 @@ namespace NexusIT.Game
             Prim.Box(transform, "Pillar", new Vector3(0, 0.45f, -0.36f), new Vector3(0.36f, 0.9f, 0.08f), steel);
             Prim.Box(transform, "Contacts", new Vector3(0, 0.25f, -0.31f), new Vector3(0.2f, 0.05f, 0.03f), Mats.Get(new Color(0.85f, 0.65f, 0.2f), 0.7f), false);
             Prim.Box(transform, "Led", new Vector3(0, 0.8f, -0.315f), new Vector3(0.18f, 0.03f, 0.01f), Mats.Get(Palette.Money, Palette.Money * 2.5f, 0.5f), false);
+        }
+
+        void BuildDevDesk()
+        {
+            var wood = Mats.Get(new Color(0.78f, 0.72f, 0.62f), 0.3f);
+            var steel = Mats.Get(Palette.Metal * 0.8f, 0.45f);
+            var plastic = Mats.Get(Palette.Shadow * 1.5f, 0.4f);
+            Prim.Box(transform, "Top", new Vector3(0, 0.74f, -0.1f), new Vector3(0.95f, 0.04f, 0.62f), wood);
+            foreach (var x in new[] { -0.44f, 0.44f })
+                Prim.Box(transform, "Leg", new Vector3(x, 0.36f, -0.1f), new Vector3(0.04f, 0.72f, 0.56f), steel, false);
+            var screens = new List<TextMeshPro>();
+            foreach (var x in new[] { -0.22f, 0.22f })
+            {
+                var mon = new GameObject("Monitor").transform;
+                mon.SetParent(transform, false);
+                mon.localPosition = new Vector3(x, 0.76f, -0.3f);
+                mon.localRotation = Quaternion.Euler(0, x < 0 ? 12f : -12f, 0);
+                Prim.Box(mon, "Foot", new Vector3(0, 0.01f, 0), new Vector3(0.16f, 0.02f, 0.12f), plastic, false);
+                Prim.Box(mon, "Stand", new Vector3(0, 0.12f, -0.02f), new Vector3(0.04f, 0.22f, 0.03f), plastic, false);
+                Prim.Box(mon, "Bezel", new Vector3(0, 0.33f, 0), new Vector3(0.42f, 0.26f, 0.025f), plastic, false);
+                Prim.Box(mon, "Screen", new Vector3(0, 0.33f, 0.0135f), new Vector3(0.39f, 0.23f, 0.002f), Mats.Get(new Color(0.02f, 0.04f, 0.05f), Palette.Accent * 0.04f, 0.8f), false);
+                var tg = new GameObject("Code");
+                tg.transform.SetParent(mon, false);
+                tg.transform.localPosition = new Vector3(0, 0.33f, 0.016f);
+                tg.transform.localRotation = Quaternion.Euler(0, 180, 0);
+                var t = tg.AddComponent<TextMeshPro>();
+                t.rectTransform.sizeDelta = new Vector2(0.37f, 0.21f);
+                t.fontSize = 0.16f;
+                t.alignment = TextAlignmentOptions.TopLeft;
+                t.color = new Color(0.45f, 0.95f, 0.6f);
+                t.textWrappingMode = TextWrappingModes.NoWrap;
+                t.overflowMode = TextOverflowModes.Truncate;
+                screens.Add(t);
+            }
+            Prim.Box(transform, "Keyboard", new Vector3(0, 0.765f, 0.05f), new Vector3(0.4f, 0.015f, 0.13f), plastic, false);
+            Prim.Box(transform, "Mouse", new Vector3(0.3f, 0.765f, 0.06f), new Vector3(0.05f, 0.02f, 0.08f), plastic, false);
+            Prim.Cylinder(transform, "Mug", new Vector3(-0.36f, 0.8f, 0.02f), new Vector3(0.07f, 0.05f, 0.07f), Mats.Get(Palette.Accent * 0.8f, 0.5f), false);
+            Prim.Box(transform, "Mat", new Vector3(0, 0.003f, 0.45f), new Vector3(0.7f, 0.006f, 0.5f), Mats.Get(new Color(0.2f, 0.24f, 0.28f), 0.2f), false);
+            var code = gameObject.AddComponent<DevDeskScreens>();
+            code.deskUid = uid;
+            code.screens = screens.ToArray();
+        }
+
+        void BuildGpu()
+        {
+            var body = Mats.Get(new Color(0.08f, 0.08f, 0.1f), 0.55f);
+            Prim.Box(transform, "Cabinet", new Vector3(0, 0.95f, -0.02f), new Vector3(0.7f, 1.9f, 0.76f), body);
+            Prim.Box(transform, "Glass", new Vector3(0, 1.0f, 0.362f), new Vector3(0.6f, 1.6f, 0.01f), Mats.Get(new Color(0.12f, 0.14f, 0.18f), 0.95f), false);
+            var glow = new Color(0.55f, 0.35f, 1f);
+            for (int i = 0; i < 6; i++)
+            {
+                float y = 0.35f + i * 0.25f;
+                Prim.Box(transform, "Gpu", new Vector3(0, y, 0.1f), new Vector3(0.56f, 0.12f, 0.5f), Mats.Get(new Color(0.18f, 0.19f, 0.22f), 0.5f), false);
+                Prim.Box(transform, "GpuGlow", new Vector3(0, y + 0.062f, 0.35f), new Vector3(0.54f, 0.01f, 0.004f), Mats.Get(glow, glow * 2.2f, 0.5f), false);
+                for (int f = 0; f < 3; f++)
+                {
+                    var fan = Prim.Cylinder(transform, "Fan", new Vector3(-0.18f + f * 0.18f, y, 0.355f), new Vector3(0.1f, 0.004f, 0.1f), Mats.Get(new Color(0.3f, 0.3f, 0.34f), 0.4f), false);
+                    fan.transform.localRotation = Quaternion.Euler(90, 0, 0);
+                    var blade = Prim.Box(fan.transform, "Blade", Vector3.zero, new Vector3(0.9f, 1.2f, 0.18f), Mats.Get(new Color(0.5f, 0.5f, 0.55f), 0.4f), false);
+                    var sp = fan.AddComponent<Spinner>();
+                    sp.axis = Vector3.up;
+                    sp.degreesPerSecond = 1400f + f * 120f + i * 40f;
+                }
+            }
+            Prim.Box(transform, "Label", new Vector3(0, 1.84f, 0.362f), new Vector3(0.4f, 0.05f, 0.004f), Mats.Get(Palette.Accent, Palette.Accent * 1.5f, 0.5f), false);
         }
 
         public static float SlotY(int slot) => SlotBaseY + slot * SlotPitch;

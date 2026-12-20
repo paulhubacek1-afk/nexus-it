@@ -57,6 +57,10 @@ namespace NexusIT.Core
                     watts = 50, coolingWatts = 500, description = "Bewegt warme Luft weg von den Racks. Kühlt etwa 500 W Abwärme." },
                 new FurnitureDef { id = "furn_ac", name = "Klimagerät", kind = FurnitureKind.Cooling, sizeX = 1, sizeZ = 1, priceCents = 1_800_00, minLevel = 5,
                     watts = 450, coolingWatts = 2_200, description = "Echte Kühlung für einen Serverraum: etwa 2.200 W Abwärme. Braucht selbst Strom." },
+                new FurnitureDef { id = "furn_devdesk", name = "Entwickler-Arbeitsplatz", kind = FurnitureKind.DevDesk, sizeX = 1, sizeZ = 1, priceCents = 900_00, minLevel = 6,
+                    watts = 150, description = "Schreibtisch mit zwei Monitoren. Jeder Entwickler braucht einen." },
+                new FurnitureDef { id = "furn_gpu", name = "GPU-Cluster (KI-Labor)", kind = FurnitureKind.GpuCluster, sizeX = 1, sizeZ = 1, priceCents = 9_000_00, minLevel = 9,
+                    watts = 1_100, description = "Rechenleistung für das KI-Labor: 12 Forschungspunkte pro Stunde. Sehr heiß – Kühlung einplanen." },
                 new FurnitureDef { id = "furn_robot", name = "Wartungsroboter mit Ladestation", kind = FurnitureKind.RobotDock, sizeX = 1, sizeZ = 1, priceCents = 3_500_00, minLevel = 6,
                     watts = 60, description = "Fährt selbstständig zu defekten oder verschlissenen Servern und repariert sie – zum halben Teilepreis." },
             });

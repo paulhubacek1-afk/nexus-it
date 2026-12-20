@@ -84,6 +84,13 @@ namespace NexusIT.Game
                     dir.y = 0f;
                     kv.Value.SetStation(pos, dir.normalized);
                 }
+                else if (e.role == EmployeeRole.Developer && sim.DeveloperDesk(e) is PlacedFurniture desk)
+                {
+                    // In front of the desk (local +z), facing the monitors.
+                    var rot = AnnexGrid.Rotation(desk.rot);
+                    var pos = AnnexGrid.CellCenter(desk.x, desk.z) + rot * new Vector3(0, 0, 0.5f);
+                    kv.Value.SetStation(pos, rot * Vector3.back);
+                }
                 else if (e.role == EmployeeRole.ServerAdmin)
                 {
                     // Admin desk spot: in front of the fuse box in the annex, looking at the wall.

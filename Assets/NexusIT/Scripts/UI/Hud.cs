@@ -396,7 +396,10 @@ namespace NexusIT.Game
                 case SimEventType.PerkUnlocked:
                 case SimEventType.DataCenter:
                 case SimEventType.DroneFlight:
+                case SimEventType.SoftwareChanged:
                     if (string.IsNullOrEmpty(e.text)) break;
+                    if (e.type == SimEventType.SoftwareChanged && e.amount == 9) { Moment("NEXUS AI ist live!", e.text); break; }
+                    if (e.type == SimEventType.SoftwareChanged && e.amount == 2) { Moment("Veröffentlicht!", e.text); break; }
                     if (e.type == SimEventType.DroneFlight && e.amount == 2)
                     {
                         Moment("Lieferdrohne!", e.text);

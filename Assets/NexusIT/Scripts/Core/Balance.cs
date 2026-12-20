@@ -104,6 +104,23 @@ namespace NexusIT.Core
         public const int SlaPayBonusPercent = 50;
         public const int SlaPercent = 99;
 
+        // Software, anti-cheat and AI lab (phase 7).
+        public const int DevPointsBase = 4, DevPointsPerSkill = 2;   // per developer and work hour
+        public const int UpdatePercentOfDev = 35;
+        public const int UpdateCostPercent = 25;
+        public const float SalesDecayPerDay = 0.92f;
+        public const float SalesFloor = 0.15f;
+        public const float AiSalesFloor = 0.6f;
+        public const int GuardStartDetection = 62;
+        public static readonly int[] GuardCaps = { 72, 82, 90 };       // per heuristics level
+        public const int GuardAiCapBonus = 6;
+        public const int GuardSignatureGain = 12;
+        public const int GuardSignaturePoints = 90;
+        public static readonly int[] GuardHeuristicPoints = { 300, 500 };
+        public static readonly int[] FalsePositivePerMille = { 10, 40, 120 };  // per client and day, by strictness
+        public const int StrictnessDetectionBonus = 5;
+        public const int GpuPointsPerHour = 12;
+
         /// <summary>The walkway from the garage door into the annex stays free.</summary>
         public static bool AnnexCellBlocked(int x, int z) => z == 0 && (x == 3 || x == 4);   // door at world x 0.4..1.6
 
@@ -125,7 +142,8 @@ namespace NexusIT.Core
         public const int ApplicantCount = 3;
         public const int WorkStartHour = 7;
         public const int WorkEndHour = 20;
-        public static long Salary(EmployeeRole role, int skill) => role == EmployeeRole.ServerAdmin ? 70_00 + 20_00 * skill : 35_00 + 15_00 * skill;
+        public static long Salary(EmployeeRole role, int skill) =>
+            role == EmployeeRole.ServerAdmin ? 70_00 + 20_00 * skill : role == EmployeeRole.Developer ? 80_00 + 25_00 * skill : 35_00 + 15_00 * skill;
         public const int MaxSkill = 5;
         public static long TrainingCost(int skill) => 120_00 * skill;
         public const int TrainingMinutes = 4 * 60;

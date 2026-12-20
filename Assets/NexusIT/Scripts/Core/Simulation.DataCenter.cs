@@ -20,6 +20,13 @@ namespace NexusIT.Core
                 if (F.breakerTripped) return 0;
                 int w = 0;
                 foreach (var d in F.devices) if (!d.failed && !F.overheated) w += DeviceWatts(Content.Device(d.defId));
+                foreach (var f in F.furniture)
+                {
+                    var def = Content.Furniture(f.defId);
+                    if (def == null || def.coolingWatts > 0) continue;   // coolers blow their own heat outside
+                    if (def.kind == FurnitureKind.GpuCluster && F.overheated) continue;
+                    w += def.watts;
+                }
                 return w;
             }
         }
@@ -35,7 +42,7 @@ namespace NexusIT.Core
                     var def = Content.Furniture(f.defId);
                     if (def != null) w += def.coolingWatts;
                 }
-                return w;
+                return HasResearch(SoftwareCatalog.AiCooling) ? w * 125 / 100 : w;
             }
         }
 

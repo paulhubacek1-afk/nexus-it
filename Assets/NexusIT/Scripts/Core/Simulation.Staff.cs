@@ -67,6 +67,11 @@ namespace NexusIT.Core
                 reason = "Keine freie Werkbank (eine bleibt immer für dich; leere Werkbank nötig).";
                 return false;
             }
+            if (a.role == EmployeeRole.Developer && DeveloperCount >= DevDesks.Count)
+            {
+                reason = "Kein freier Entwickler-Arbeitsplatz (Ausbau → Einrichtung).";
+                return false;
+            }
             if (a.role == EmployeeRole.ServerAdmin)
             {
                 if (State.company.garageLevel < Balance.AdminMinGarageLevel) { reason = "Admins erst mit Serverraum (Anbau)."; return false; }
@@ -77,15 +82,16 @@ namespace NexusIT.Core
             return true;
         }
 
-        public static string RoleName(EmployeeRole r) => r == EmployeeRole.ServerAdmin ? "Serveradmin" : "IT-Techniker";
+        public static string RoleName(EmployeeRole r) => r == EmployeeRole.ServerAdmin ? "Serveradmin" : r == EmployeeRole.Developer ? "Entwickler" : "IT-Techniker";
 
         public static string StatusText(EmployeeState e)
         {
             switch (e.status)
             {
                 case EmployeeStatus.OffDuty: return "Feierabend";
-                case EmployeeStatus.Idle: return e.role == EmployeeRole.ServerAdmin ? "überwacht die Server" : "wartet auf Aufträge";
+                case EmployeeStatus.Idle: return e.role == EmployeeRole.ServerAdmin ? "überwacht die Server" : e.role == EmployeeRole.Developer ? "wartet auf ein Projekt" : "wartet auf Aufträge";
                 case EmployeeStatus.Working:
+                    if (e.role == EmployeeRole.Developer) return "programmiert";
                     return e.workTotal > 0 ? $"repariert ({(int)(e.workDone / e.workTotal * 100)} %)" : "arbeitet";
                 case EmployeeStatus.Resting: return "macht Pause";
                 case EmployeeStatus.Training: return "in Schulung";
@@ -218,6 +224,8 @@ namespace NexusIT.Core
             {
                 var role = i == Balance.ApplicantCount - 1 && State.company.garageLevel >= Balance.AdminMinGarageLevel
                     ? EmployeeRole.ServerAdmin : EmployeeRole.Technician;
+                // With developer desks, the middle applicant is a developer (phase 7).
+                if (i == 1 && DevDesks.Count > 0) role = EmployeeRole.Developer;
                 State.applicants.Add(MakeApplicant(role));
             }
             Emit(SimEventType.StaffChanged, 0, 0, null, Tone.Neutral);
@@ -298,6 +306,7 @@ namespace NexusIT.Core
                 if (e.status == EmployeeStatus.OffDuty) e.status = e.computerId != 0 ? EmployeeStatus.Working : EmployeeStatus.Idle;
 
                 if (e.role == EmployeeRole.Technician) TechnicianMinute(e);
+                else if (e.role == EmployeeRole.Developer) DeveloperMinute(e);
                 else AdminMinute(e);
 
                 if (e.status != before) Emit(SimEventType.StaffChanged, e.id, 0, null, Tone.Neutral);
@@ -335,7 +344,7 @@ namespace NexusIT.Core
 
             e.status = EmployeeStatus.Working;
             e.note = "";
-            e.workDone += Pace(e) * (HasPerk(Perks.StaffDevelopment) ? 1.1f : 1f);
+            e.workDone += Pace(e) * (HasPerk(Perks.StaffDevelopment) ? 1.1f : 1f) * (HasResearch(SoftwareCatalog.AiDiagnosis) ? 1.15f : 1f);
             e.fatigue = Math.Min(100f, e.fatigue + Balance.FatiguePerWorkMinute);
             if (e.workDone < e.workTotal) return;
 

@@ -50,7 +50,12 @@ namespace NexusIT.Core
                 foreach (var d in s.facility.devices) d.health = 100f;
                 s.facility.roomTempC = Balance.AmbientTempC;
             }
-            s.saveVersion = 6;
+            if (s.software == null) s.software = new SoftwareState();
+            if (s.software.task == null) s.software.task = new DevTask();
+            if (s.software.products == null) s.software.products = new List<SoftwareProduct>();
+            if (s.software.clients == null) s.software.clients = new List<GuardClient>();
+            if (s.software.offers == null) s.software.offers = new List<GuardClient>();
+            s.saveVersion = 7;
         }
 
         // ------------------------------------------------------------------ new game
@@ -143,6 +148,8 @@ namespace NexusIT.Core
             if (morning) BillEnergy();
             if (morning) StaffMorning();
             if (morning) ContractsMorning();
+            if (morning) SoftwareMorning();
+            if (s.minute % 60 == 0) ResearchHour();
             if (s.minute >= s.company.nextRentMinute) DueRent();
             if (morning && !s.company.bankrupt) DueLoanRate();
         }
@@ -187,6 +194,11 @@ namespace NexusIT.Core
                 case CommandType.AcceptContract: return AcceptContract(cmd.target);
                 case CommandType.ServiceDevice: return ServiceDevice(cmd.target);
                 case CommandType.BuyDronePad: return BuyDronePad();
+                case CommandType.StartSoftware: return StartSoftware(cmd.defId);
+                case CommandType.StartGuardTask: return StartGuardTask(cmd.spot);
+                case CommandType.SetStrictness: return SetStrictness(cmd.spot);
+                case CommandType.AcceptGuardClient: return AcceptGuardClient(cmd.target);
+                case CommandType.StartResearch: return StartResearch();
                 default: return CommandResult.Fail("Unbekannter Befehl.");
             }
         }

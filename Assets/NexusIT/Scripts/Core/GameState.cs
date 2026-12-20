@@ -170,7 +170,7 @@ namespace NexusIT.Core
 
     public enum RobotStatus { Docked, Moving, Working, Returning }
 
-    public enum EmployeeRole { Technician, ServerAdmin }
+    public enum EmployeeRole { Technician, ServerAdmin, Developer }
     public enum EmployeeStatus { OffDuty, Idle, Working, Resting, Training, Blocked }
 
     /// <summary>An applicant or an employee (phase 4). Same data: hiring moves the record from one list to the other.</summary>
@@ -214,6 +214,59 @@ namespace NexusIT.Core
         public long penaltyPerHourCents;        // SLA penalty per hour of outage
     }
 
+    public enum DevTaskKind { Product, Update, Signatures, Heuristics }
+
+    /// <summary>What the development team is working on (phase 7). One task at a time.</summary>
+    [Serializable]
+    public class DevTask
+    {
+        public DevTaskKind kind;
+        public string defId;
+        public float progress, required;
+        public float skillWork;         // Σ skill × work, for the release quality
+    }
+
+    [Serializable]
+    public class SoftwareProduct
+    {
+        public string defId;
+        public int version = 1;
+        public int quality;             // 30..100
+        public long lastUpdateDay;      // sales decay from here
+        public long earnedCents;
+    }
+
+    [Serializable]
+    public class GuardClient
+    {
+        public int id;
+        public string studio;
+        public int players;
+        public long feePerDayCents;
+        public int satisfaction = 70;
+    }
+
+    [Serializable]
+    public class SoftwareState
+    {
+        public bool hasTask;
+        public DevTask task = new DevTask();
+        public List<SoftwareProduct> products = new List<SoftwareProduct>();
+
+        // NEXUS Guard
+        public float detection;
+        public int heuristicLevel;
+        public int strictness = 1;
+        public List<GuardClient> clients = new List<GuardClient>();
+        public List<GuardClient> offers = new List<GuardClient>();
+        public int falsePositives;
+
+        // AI lab
+        public int researchIndex;       // next step in SoftwareCatalog.Research
+        public bool researching;
+        public float researchPoints;
+    }
+
     [Serializable]
     public class GameStats
     {
@@ -236,7 +289,7 @@ namespace NexusIT.Core
     [Serializable]
     public class GameState
     {
-        public int saveVersion = 6;
+        public int saveVersion = 7;
         public int seed;
         public uint rng;
         public long minute;             // game time in minutes since day 1, 00:00
@@ -259,6 +312,7 @@ namespace NexusIT.Core
         public long applicantsDay;
         public List<HostingContract> contracts = new List<HostingContract>();
         public List<HostingContract> contractOffers = new List<HostingContract>();
+        public SoftwareState software = new SoftwareState();
 
         public int Day => (int)(minute / (24 * 60)) + 1;
         public int HourOfDay => (int)(minute / 60 % 24);

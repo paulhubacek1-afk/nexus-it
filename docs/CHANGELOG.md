@@ -1,5 +1,47 @@
 # Changelog
 
+## Phase 7 – Software, Anti-Cheat und KI-Labor (2026-12-20)
+
+### Neu
+
+- **Entwicklerteam** (ab Level 6): Neue Möbel *Entwickler-Arbeitsplatz* (900 €, zwei Monitore) und neue Rolle
+  *Entwickler*. Ein Entwickler braucht einen freien Arbeitsplatz, steht dort von 8 bis 20 Uhr und programmiert – auf seinen
+  Monitoren scrollt Code. Leistung: (4 + 2 × Können) Punkte pro Arbeitsstunde, mal Tempo.
+- **Eigene Software** (Terminal → *Software*): *KassaPlus* (Kassensystem), *MediDesk* (Praxisverwaltung) und *ShopWerk*
+  (Shop-Baukasten). Ein Projekt nach dem anderen; die Qualität hängt vom Können des Teams ab. Fertige Produkte verkaufen
+  sich jeden Morgen, mit der Zeit weniger – ein Update (neue Version) bringt die Verkäufe zurück.
+- **NEXUS Guard (Anti-Cheat)** als Spielmechanik: Spielestudios kaufen Lizenzen pro Tag. Die geschätzte Erkennungsrate
+  sinkt jeden Tag, weil Cheats sich anpassen; das Team liefert *Signaturen* (+12 %) und *Verhaltens-Erkennung* (höhere
+  Obergrenze). Drei Einstellungen: *Mild*, *Ausgewogen*, *Streng* – strenger erwischt mehr, sperrt aber auch öfter
+  ehrliche Spieler (Fehlalarme kosten Zufriedenheit und Ruf). Unzufriedene Studios kündigen.
+  Das Spiel sagt offen: Kein Anti-Cheat erkennt alles, die Rate ist eine Schätzung, und NEXUS Guard prüft nur
+  Spielserver-Daten, nicht die PCs der Spieler. Es gibt auch mit allen Forschungen höchstens 97 %.
+- **KI-Labor** (ab Level 9): *GPU-Cluster* (9.000 €, 1.100 W Strom und Abwärme) forschen rund um die Uhr, solange Strom
+  da ist und der Raum nicht überhitzt. Fünf Stufen: Fehlerdiagnose (Techniker +15 %), KI-Kundenservice (mehr Anfragen),
+  Intelligente Kühlung (+25 % Kühlleistung), Cheat-Erkennung per KI und als Ziel **NEXUS AI**, ein eigenes KI-Produkt
+  mit hohen Dauereinnahmen.
+- Spielstand-Version 7 (ältere Spielstände laden weiter).
+- Kleinere Korrekturen: Knöpfe im Terminal werden nicht mehr zusammengestaucht; Entwickler-Bewerbungen beschreiben
+  ihre eigene Aufgabe.
+
+### Getestet
+
+- 7 neue Core-Tests: Ohne Entwickler und Arbeitsplatz kein Projekt; Projekt wird fertig, verkauft sich täglich
+  weniger, Update hebt die Verkäufe; Erkennungsrate sinkt und erreicht nie 100 %; strenge Einstellung erzeugt mehr
+  Fehlalarme; Studios zahlen und kündigen bei schlechter Erkennung; Forschung braucht GPU-Cluster und endet mit
+  NEXUS AI; alte Spielstände. Insgesamt 72 Core-Tests und 68 Unity-Tests bestanden.
+- Im Editor gespielt (Level 10, mit Geld vorbereitet): zwei Arbeitsplätze, zwei Entwickler, zwei GPU-Cluster und ein
+  Klimagerät aufgestellt. Entwickler stehen an den Plätzen, Code läuft über die Monitore. KassaPlus fertig entwickelt und
+  verkauft, NEXUS Guard entwickelt, Studio-Lizenz vergeben, zwei Forschungsstufen abgeschlossen. Keine Fehler im Log.
+- Windows-Build erfolgreich.
+
+### Bekannte Grenzen
+
+- Entwickler stehen am Arbeitsplatz (es gibt noch keine Stühle und keine Sitz-Animation).
+- Die Software-Verkäufe sind eine einfache Formel (Qualität und Tage seit dem letzten Update), kein Markt mit Konkurrenz – das kommt in Phase 8.
+- NEXUS AI wurde nur im Test freigeschaltet, nicht über einen vollständigen Spieldurchlauf. Das Balancing ist
+  rechnerisch geprüft, nicht über viele Spieltage.
+
 ## Phase 6 – Rechenzentrum, Drohnen und Roboter (2026-12-20)
 
 ### Neu

@@ -226,6 +226,27 @@ MonoBehaviour:
         Braucht selbst Strom."
       watts: 450
       coolingWatts: 2200
+    - id: furn_devdesk
+      name: Entwickler-Arbeitsplatz
+      kind: 4
+      sizeX: 1
+      sizeZ: 1
+      priceCents: 90000
+      minLevel: 6
+      description: Schreibtisch mit zwei Monitoren. Jeder Entwickler braucht einen.
+      watts: 150
+      coolingWatts: 0
+    - id: furn_gpu
+      name: GPU-Cluster (KI-Labor)
+      kind: 5
+      sizeX: 1
+      sizeZ: 1
+      priceCents: 900000
+      minLevel: 9
+      description: "Rechenleistung f\xFCr das KI-Labor: 12 Forschungspunkte pro Stunde.
+        Sehr hei\xDF \u2013 K\xFChlung einplanen."
+      watts: 1100
+      coolingWatts: 0
     - id: furn_robot
       name: Wartungsroboter mit Ladestation
       kind: 3

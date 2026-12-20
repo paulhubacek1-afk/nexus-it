@@ -32,7 +32,7 @@ namespace NexusIT.Core
         public string description;
     }
 
-    public enum FurnitureKind { Workbench, ServerRack, Cooling, RobotDock }
+    public enum FurnitureKind { Workbench, ServerRack, Cooling, RobotDock, DevDesk, GpuCluster }
 
     /// <summary>Furniture for the annex grid. Size in grid cells (1 m) before rotation.</summary>
     [Serializable]

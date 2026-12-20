@@ -143,7 +143,7 @@ namespace NexusIT.UI
             var rt = (RectTransform)img.transform;
             rt.sizeDelta = new Vector2(width, height);
             var le = img.gameObject.AddComponent<LayoutElement>();
-            le.preferredWidth = width;
+            le.preferredWidth = width; le.minWidth = width;
             le.preferredHeight = height;
             le.minHeight = height;
 

@@ -92,6 +92,20 @@ Assets/NexusIT/Tests/EditMode   NUnit-Tests der Simulation
 - Möbel haben jetzt `watts` und `coolingWatts`; Kühlgeräte und die Roboter-Ladestation belasten den Stromkreis.
 - SLA: `HostingContract.slaPercent` und `penaltyPerHourCents`, abgerechnet morgens in `ContractsMorning`.
 
+## Software und KI-Labor (Phase 7)
+
+- `Software.cs`: Katalog (`SoftwareCatalog`) mit Produkten (`SoftwareDef`) und Forschungsstufen (`ResearchDef`).
+- `Simulation.Software.cs`:
+  - Team: Der n-te Entwickler arbeitet am n-ten `furn_devdesk`. `DeveloperMinute` (8–20 Uhr) addiert Punkte auf
+    die eine laufende `DevTask`; `FinishTask` legt ein `SoftwareProduct` an oder erhöht dessen Version.
+  - Verkauf: `SoftwareMorning` bucht `DailySales` (Basis × Qualität × 0,92^Tage seit dem letzten Update, mindestens 15 %, bei NEXUS AI 60 %).
+  - NEXUS Guard: `detection` erodiert täglich (`GuardMorning`), gedeckelt durch `GuardCap`;
+    `GuardEffectiveDetection` addiert 5 % je Strenge-Stufe. Fehlalarme sind Zufallsereignisse pro Kunde und Tag.
+  - KI-Labor: `ResearchHour` addiert `ResearchPerHour` (12 je GPU-Cluster, 0 bei Überlast oder Überhitzung);
+    die letzte Stufe legt das Produkt `sw_ai` an. Effekte der Stufen werden über `HasResearch(id)` in Staff,
+    Career und DataCenter abgefragt.
+- Szene: `DevDeskScreens` lässt Code scrollen, solange der zugehörige Entwickler arbeitet.
+
 ## Vorbereitung für Multiplayer (Phase 9)
 
 Die Trennung ist so gebaut, dass NEXUS CONNECT keinen Umbau der Spiellogik braucht:

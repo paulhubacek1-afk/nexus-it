@@ -16,7 +16,7 @@ namespace NexusIT.Game
     {
         public static TerminalUI Instance { get; private set; }
 
-        enum Tab { Jobs, Shop, Build, Staff, Career, Bank, Company }
+        enum Tab { Jobs, Shop, Build, Staff, Software, Career, Bank, Company }
 
         Canvas _canvas;
         RectTransform _content;
@@ -72,15 +72,16 @@ namespace NexusIT.Game
             tabs.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(32, -70), new Vector2(-64, 56));
             UiKit.HList(tabs, 12);
             _tabButtons[Tab.Jobs] = UiKit.Button(tabs, "Aufträge", () => Show(Tab.Jobs), 150);
-            _tabButtons[Tab.Shop] = UiKit.Button(tabs, "Teilehandel", () => Show(Tab.Shop), 165);
+            _tabButtons[Tab.Shop] = UiKit.Button(tabs, "Teile", () => Show(Tab.Shop), 105);
             _tabButtons[Tab.Build] = UiKit.Button(tabs, "Ausbau", () => Show(Tab.Build), 120);
             _tabButtons[Tab.Staff] = UiKit.Button(tabs, "Personal", () => Show(Tab.Staff), 140);
+            _tabButtons[Tab.Software] = UiKit.Button(tabs, "Software", () => Show(Tab.Software), 145);
             _tabButtons[Tab.Career] = UiKit.Button(tabs, "Karriere", () => Show(Tab.Career), 140);
             _tabButtons[Tab.Bank] = UiKit.Button(tabs, "Bank", () => Show(Tab.Bank), 100);
             _tabButtons[Tab.Company] = UiKit.Button(tabs, "Finanzen", () => Show(Tab.Company), 140);
             var spacer = UiKit.Rect(tabs, "Spacer");
             UiKit.Size(spacer, -1, 10, 1);
-            UiKit.Button(tabs, "Schließen [ESC]", Close, 230);
+            UiKit.Button(tabs, "[ESC]", Close, 100);
 
             var scrollHost = UiKit.Rect(win.transform, "Body");
             scrollHost.Anchor(new Vector2(0, 0), new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(-64, -190));
@@ -209,6 +210,7 @@ namespace NexusIT.Game
                 case Tab.Build: BuildExpansion(sim); break;
                 case Tab.Staff: BuildStaff(sim); break;
                 case Tab.Career: BuildCareer(sim); break;
+                case Tab.Software: BuildSoftware(sim); break;
                 case Tab.Bank: BuildBank(sim); break;
                 case Tab.Company: BuildCompany(sim); break;
             }
@@ -565,6 +567,8 @@ namespace NexusIT.Game
                 Text(row, $"<b>{a.name}</b>\n<color={Palette.Rich(Palette.Accent)}>{Simulation.RoleName(a.role)}</color>", 19, Palette.Text, 270);
                 string what = a.role == EmployeeRole.ServerAdmin
                     ? $"Schaltet nach Überlast die Sicherung wieder ein (baut notfalls Server aus), +{Balance.AdminHostingBonusPercent} % Hosting, -{Balance.AdminEnergySavingPercent} % Strom."
+                    : a.role == EmployeeRole.Developer
+                    ? $"Programmiert am Entwickler-Arbeitsplatz eure Software – etwa {sim.DevPointsPerHour(a):0} Punkte pro Arbeitsstunde."
                     : "Repariert angenommene Aufträge selbstständig an der eigenen Werkbank.";
                 Text(row, $"Können {Stars(a.skill)}   Tempo {a.speedPercent} %   Motivation {(int)a.motivation}\n<color={Palette.Rich(Palette.TextDim)}>{what}</color>\n" +
                           $"<color={Palette.Rich(ok ? Palette.TextDim : Palette.Warning)}>{(ok ? "Kann sofort anfangen" : reason)}</color>", 17, Palette.Text, -1, 1);
@@ -611,6 +615,143 @@ namespace NexusIT.Game
 
         static string Sla(HostingContract k) =>
             k.slaPercent > 0 ? $"  <size=15><color={Palette.Rich(Palette.Warning)}>SLA {k.slaPercent} %</color></size>" : "";
+
+        void SoftwareAction(Command cmd)
+        {
+            var r = GameRoot.Instance.Execute(cmd);
+            if (r.ok) Sfx.Play(SfxId.Confirm);
+            Show(Tab.Software);
+        }
+
+        void BuildSoftware(Simulation sim)
+        {
+            var s = sim.State;
+            var sw = s.software;
+            var c = s.company;
+            string dim(string t) => $"<color={Palette.Rich(Palette.TextDim)}>{t}</color>";
+
+            Section("Entwicklerteam");
+            int desks = sim.DevDesks.Count, devs = sim.DeveloperCount;
+            var team = Row(96);
+            string task = sw.hasTask
+                ? $"Arbeitet an: <b>{sim.TaskName(sw.task)}</b>  {Bar(sw.task.progress / Mathf.Max(1f, sw.task.required) * 100f, 12)} {(int)(sw.task.progress / Mathf.Max(1f, sw.task.required) * 100)} %" +
+                  (sim.TeamPointsPerHour > 0 ? dim($"  · noch etwa {Mathf.CeilToInt((sw.task.required - sw.task.progress) / sim.TeamPointsPerHour)} Arbeitsstunden") : "")
+                : "Das Team hat gerade kein Projekt.";
+            Text(team, $"{devs} Entwickler · {desks} Arbeitsplätze · {sim.TeamPointsPerHour:0} Punkte pro Arbeitsstunde (8–20 Uhr)\n{task}", 19, Palette.Text, -1, 1);
+            if (devs == 0)
+                Note("So geht's: Im Ausbau einen <b>Entwickler-Arbeitsplatz</b> aufstellen (ab Level 6), dann unter Personal einen <b>Entwickler</b> einstellen. Bewerber kommen jeden Morgen.");
+
+            Section("Produkte");
+            Note("Ein Projekt nach dem anderen. Fertige Produkte verkaufen sich jeden Morgen – Tag für Tag etwas weniger, bis ein Update kommt.");
+            foreach (var def in SoftwareCatalog.Products)
+            {
+                if (def.antiCheat) continue;
+                var p = sim.Product(def.id);
+                var row = Row(84);
+                string info = p != null
+                    ? $"Version {p.version}.0 · Qualität {p.quality} % · heute etwa <color={Palette.Rich(Palette.Money)}>{Money.Format(sim.DailySales(p))}/Tag</color> · bisher {Money.Format(p.earnedCents)}"
+                    : $"{def.devPoints} Punkte Arbeit · bis zu {Money.Format(def.baseDailyCents)} pro Tag" + (c.level < def.minLevel ? $" · <color={Palette.Rich(Palette.Warning)}>ab Level {def.minLevel}</color>" : "");
+                Text(row, $"<b>{def.name}</b>\n<size=16>{dim(def.description)}</size>\n<size=16>{info}</size>", 19, Palette.Text, -1, 1);
+                long cost = p != null ? sim.UpdateCost(def) : def.costCents;
+                string id = def.id;
+                var b = UiKit.Button(row, p != null ? $"Update {Money.Format(cost)}" : $"Entwickeln {Money.Format(cost)}", () => SoftwareAction(Command.StartSoftware(id)), 260, 52, accent: p == null);
+                b.interactable = !sw.hasTask && devs > 0 && c.level >= def.minLevel && c.moneyCents >= cost;
+            }
+            var ai = sim.Product(SoftwareCatalog.NexusAi);
+            if (ai != null)
+            {
+                var row = Row(64);
+                Text(row, $"<b>{SoftwareCatalog.AiProduct.name}</b>  <size=15><color={Palette.Rich(Palette.Accent)}>AUS DEM KI-LABOR</color></size>\n" +
+                          $"<size=16>heute etwa <color={Palette.Rich(Palette.Money)}>{Money.Format(sim.DailySales(ai))}/Tag</color> · bisher {Money.Format(ai.earnedCents)}</size>", 19, Palette.Text, -1, 1);
+            }
+
+            BuildGuard(sim, devs);
+            BuildAiLab(sim);
+        }
+
+        void BuildGuard(Simulation sim, int devs)
+        {
+            var sw = sim.State.software;
+            var def = SoftwareCatalog.Get(SoftwareCatalog.Guard);
+            Section("NEXUS Guard – Anti-Cheat");
+            if (sim.Product(SoftwareCatalog.Guard) == null)
+            {
+                var row = Row(100);
+                Text(row, $"<b>{def.name}</b>\n<size=16><color={Palette.Rich(Palette.TextDim)}>{def.description}</color></size>\n<size=16>{def.devPoints} Punkte Arbeit" +
+                          (sim.State.company.level < def.minLevel ? $" · <color={Palette.Rich(Palette.Warning)}>ab Level {def.minLevel}</color>" : "") + "</size>", 19, Palette.Text, -1, 1);
+                var b = UiKit.Button(row, $"Entwickeln {Money.Format(def.costCents)}", () => SoftwareAction(Command.StartSoftware(def.id)), 260, 52, accent: true);
+                b.interactable = !sw.hasTask && devs > 0 && sim.State.company.level >= def.minLevel && sim.State.company.moneyCents >= def.costCents;
+                return;
+            }
+
+            float eff = sim.GuardEffectiveDetection;
+            Color ec = eff >= 75f ? Palette.Money : eff >= 60f ? new Color(1f, 0.8f, 0.3f) : Palette.Warning;
+            var stat = Row(110);
+            Text(stat, $"Geschätzte Erkennungsrate: <color={Palette.Rich(ec)}><b>{eff:0} %</b></color> (Signaturen {sw.detection:0} %, möglich bis {sim.GuardCap} %) · " +
+                       $"Fehlalarme bisher: {sw.falsePositives}\n<size=16><color={Palette.Rich(Palette.TextDim)}>Ehrlich gesagt: Kein Anti-Cheat erkennt alles. Die Rate ist eine Schätzung aus Testläufen und sinkt jeden Tag, " +
+                       "weil Cheat-Entwickler ihre Programme anpassen. NEXUS Guard prüft nur Spielserver-Daten, nicht die PCs der Spieler.</color></size>", 19, Palette.Text, -1, 1);
+
+            var strict = Row(64);
+            Text(strict, $"Einstellung: <b>{SoftwareCatalog.StrictnessNames[sw.strictness]}</b>\n<size=16><color={Palette.Rich(Palette.TextDim)}>Strenger = mehr Cheater erwischt (+{Balance.StrictnessDetectionBonus} % je Stufe), aber mehr ehrliche Spieler gesperrt.</color></size>", 18, Palette.Text, -1, 1);
+            for (int i = 0; i < 3; i++)
+            {
+                int level = i;
+                UiKit.Button(strict, SoftwareCatalog.StrictnessNames[i], () => SoftwareAction(Command.SetStrictness(level)), 185, 48, accent: sw.strictness == i);
+            }
+
+            var work = Row(64);
+            Text(work, $"<size=17>Neue Signaturen: +{Balance.GuardSignatureGain} % ({Balance.GuardSignaturePoints} Punkte) · " +
+                       (sw.heuristicLevel < Balance.GuardHeuristicPoints.Length ? $"Verhaltens-Erkennung: Obergrenze +8 % ({Balance.GuardHeuristicPoints[sw.heuristicLevel]} Punkte)" : "Verhaltens-Erkennung ausgereizt") + "</size>", 18, Palette.Text, -1, 1);
+            var bs = UiKit.Button(work, "Signaturen", () => SoftwareAction(Command.StartGuardTask(0)), 180, 48, accent: true);
+            bs.interactable = !sw.hasTask && devs > 0;
+            var bh = UiKit.Button(work, "Erkennung", () => SoftwareAction(Command.StartGuardTask(1)), 180, 48);
+            bh.interactable = !sw.hasTask && devs > 0 && sw.heuristicLevel < Balance.GuardHeuristicPoints.Length;
+
+            foreach (var k in sw.clients)
+            {
+                var row = Row(56);
+                Text(row, $"<b>{k.studio}</b>  <size=16><color={Palette.Rich(Palette.TextDim)}>{k.players / 1000}k Spieler</color></size>", 18, Palette.Text, 380);
+                Text(row, $"Zufriedenheit {Bar(k.satisfaction, 8)} {k.satisfaction} %", 17, k.satisfaction < 40 ? Palette.Warning : Palette.TextDim, -1, 1);
+                Text(row, $"{Money.Format(k.feePerDayCents)}/Tag", 19, Palette.Money, 150);
+            }
+            foreach (var o in sw.offers)
+            {
+                var row = Row(56);
+                Text(row, $"<b>{o.studio}</b>  <size=15><color={Palette.Rich(Palette.Accent)}>ANFRAGE</color></size>  <size=16><color={Palette.Rich(Palette.TextDim)}>{o.players / 1000}k Spieler</color></size>", 18, Palette.Text, -1, 1);
+                Text(row, $"{Money.Format(o.feePerDayCents)}/Tag", 19, Palette.Money, 150);
+                int id = o.id;
+                UiKit.Button(row, "Lizenz geben", () => SoftwareAction(Command.AcceptGuardClient(id)), 200, 46, accent: true);
+            }
+            if (sw.clients.Count == 0 && sw.offers.Count == 0) Note("Studios fragen jeden Morgen an, solange die Erkennungsrate über 55 % liegt.");
+        }
+
+        void BuildAiLab(Simulation sim)
+        {
+            var sw = sim.State.software;
+            Section("KI-Labor");
+            int clusters = sim.GpuClusters;
+            var r = sim.NextResearch;
+            var head = Row(80);
+            Text(head, $"{clusters} GPU-Cluster · {sim.ResearchPerHour} Forschungspunkte pro Stunde (rund um die Uhr)\n<size=16><color={Palette.Rich(Palette.TextDim)}>" +
+                       "GPU-Cluster stellst du im Ausbau auf (ab Level 9). Sie brauchen viel Strom und erzeugen viel Abwärme – ohne Kühlung rechnen sie bei Notabschaltung nicht.</color></size>", 19, Palette.Text, -1, 1);
+            if (r != null)
+            {
+                var b = UiKit.Button(head, sw.researching ? "Läuft" : $"Starten {Money.Format(r.costCents)}", () => SoftwareAction(Command.StartResearch()), 240, 52, accent: !sw.researching);
+                b.interactable = !sw.researching && clusters > 0 && sim.State.company.moneyCents >= r.costCents;
+            }
+            for (int i = 0; i < SoftwareCatalog.Research.Length; i++)
+            {
+                var d = SoftwareCatalog.Research[i];
+                bool done = i < sw.researchIndex, current = i == sw.researchIndex;
+                string state = done ? $"<color={Palette.Rich(Palette.Money)}>■ erforscht</color>"
+                    : current && sw.researching ? $"{Bar(sw.researchPoints / d.points * 100f, 10)} {sw.researchPoints:0}/{d.points}"
+                    : current ? $"{d.points} Punkte · {Money.Format(d.costCents)}"
+                    : $"<color={Palette.Rich(Palette.TextDim)}>gesperrt</color>";
+                var row = Row(62);
+                Text(row, $"<b>{i + 1}. {d.name}</b>\n<size=16><color={Palette.Rich(Palette.TextDim)}>{d.description}</color></size>", 18, done || current ? Palette.Text : Palette.TextDim, -1, 1);
+                Text(row, state, 17, Palette.Text, 300);
+            }
+        }
 
         void BuildContracts(Simulation sim)
         {

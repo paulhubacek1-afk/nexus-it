@@ -54,12 +54,15 @@ Automatisierung: Wartungsroboter mit Ladestation (fährt selbst zu defekten Serv
 
 Offen für später: eigenes Rechenzentrums-Gebäude mit mehr Fläche, USV/Notstrom, Drohnen für Teile-Expresslieferungen.
 
-## Phase 7 – Software, Anti-Cheat und KI-Labor
+## Phase 7 – Software, Anti-Cheat und KI-Labor ✅
 
-- Eigene Softwareprodukte entwickeln und verkaufen.
-- Eigenes Anti-Cheat-Produkt als Spielmechanik (Forschung, Kunden, Erkennungsrate) – im Spiel bewusst nicht
-  unfehlbar dargestellt.
-- KI-Labor als Endgame-Forschung.
+Entwickler an eigenen Arbeitsplätzen programmieren Softwareprodukte (Kassensystem, Praxisverwaltung, Shop-Baukasten),
+die sich täglich verkaufen und Updates brauchen. NEXUS Guard ist ein Anti-Cheat-Produkt als Spielmechanik: Lizenzen
+für Spielestudios, eine geschätzte Erkennungsrate, die täglich sinkt, und eine Strenge-Einstellung mit echten
+Fehlalarmen – bewusst nicht unfehlbar dargestellt. Das KI-Labor (GPU-Cluster) forscht in fünf Stufen bis zum eigenen
+KI-Produkt NEXUS AI.
+
+Offen für später: Stühle und Sitz-Animation, Software-Aufträge von Kunden, Konkurrenzprodukte am Markt (Phase 8).
 
 ## Phase 8 – Konkurrenz und Weltmarkt
 

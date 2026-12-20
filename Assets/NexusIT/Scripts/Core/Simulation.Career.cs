@@ -61,8 +61,8 @@ namespace NexusIT.Core
         int ExpressPercentOfDeadline => HasPerk(Perks.ExpressService) ? 60 : 50;
         int ExpressBonusPercent => HasPerk(Perks.ExpressService) ? 20 : 10;
 
-        float OfferGapFactor => HasPerk(Perks.WordOfMouth) ? 0.75f : 1f;
-        int MaxOpenOffers => Balance.MaxOpenOffers + (HasPerk(Perks.WordOfMouth) ? 1 : 0);
+        float OfferGapFactor => (HasPerk(Perks.WordOfMouth) ? 0.75f : 1f) * (HasResearch(SoftwareCatalog.AiSupport) ? 0.85f : 1f);
+        int MaxOpenOffers => Balance.MaxOpenOffers + (HasPerk(Perks.WordOfMouth) ? 1 : 0) + (HasResearch(SoftwareCatalog.AiSupport) ? 1 : 0);
 
         public int DeviceWatts(DeviceDef def) => def == null ? 0 : HasPerk(Perks.EfficientPsus) ? def.watts * 80 / 100 : def.watts;
 

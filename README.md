@@ -7,7 +7,7 @@ Du nimmst Reparaturaufträge an, findest den Fehler, tauschst Teile, lieferst au
 
 ![Werkbank nach bestandenem Funktionstest](docs/img/werkbank.png)
 
-## Stand: Phase 6 – Rechenzentrum, Drohnen und Roboter
+## Stand: Phase 7 – Software, Anti-Cheat und KI-Labor
 
 Was jetzt im Spiel steckt:
 
@@ -46,6 +46,10 @@ Was jetzt im Spiel steckt:
   die Server (ab 35 °C) oder schalten ab (ab 45 °C). Hardware verschleißt und fällt aus – am Rack reparieren oder warten.
   SLA-Verträge zahlen mehr, haben aber Vertragsstrafen. Der Wartungsroboter fährt selbst zu defekten Servern, die
   Lieferdrohne bringt Fernkunden aus ganz Österreich. Ein Wandmonitor zeigt Temperatur und Zustand.
+- **Software, Anti-Cheat und KI-Labor** (Terminal → *Software*): Entwickler programmieren an eigenen Arbeitsplätzen
+  Kassensystem, Praxisverwaltung und Shop-Baukasten, die sich täglich verkaufen. *NEXUS Guard* ist dein Anti-Cheat für
+  Spielestudios – mit einer ehrlich geschätzten Erkennungsrate, die ohne neue Signaturen sinkt, und Fehlalarmen, wenn
+  du zu streng einstellst. GPU-Cluster im KI-Labor forschen bis zum eigenen Produkt **NEXUS AI**.
 - **Soundtrack**: drei eigene Musikstücke – Titelthema „Nexus Rising“, „Garage Hours“ am Tag und „Server Glow“ ab 20 Uhr –
   mit Überblendung, eigenem Lautstärkeregler (Einstellungen → Musik) und Absenken bei besonderen Momenten.
   Dazu Schritte, Tastaturtippen am Computer und ein Benachrichtigungston für neue Aufträge.
@@ -58,6 +62,10 @@ Was jetzt im Spiel steckt:
 ![Startsequenz: NEXUS OS bootet](docs/img/intro-nexus.png)
 
 ![Eine Technikerin repariert selbstständig an Werkbank 2](docs/img/mitarbeiter.png)
+
+![Zwei Entwickler programmieren an ihren Arbeitsplätzen](docs/img/entwickler.png)
+
+![NEXUS Guard im Terminal: ehrliche Erkennungsrate, Strenge, Studio-Lizenzen](docs/img/nexus-guard.png)
 
 ## Steuerung
 

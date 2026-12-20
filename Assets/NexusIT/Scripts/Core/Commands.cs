@@ -37,6 +37,11 @@ namespace NexusIT.Core
         AcceptContract,
         ServiceDevice,
         BuyDronePad,
+        StartSoftware,      // defId: new product or an update of a released one
+        StartGuardTask,     // spot: 0 signatures, 1 heuristics
+        SetStrictness,      // spot: 0..2
+        AcceptGuardClient,  // target: offer id
+        StartResearch,
     }
 
     /// <summary>
@@ -91,6 +96,11 @@ namespace NexusIT.Core
         public static Command BuyPerk(string perkId) => new Command { type = CommandType.BuyPerk, defId = perkId };
         public static Command AcceptContract(int contractId) => new Command { type = CommandType.AcceptContract, target = contractId };
         public static Command ServiceDevice(int deviceUid) => new Command { type = CommandType.ServiceDevice, target = deviceUid };
+        public static Command StartSoftware(string defId) => new Command { type = CommandType.StartSoftware, defId = defId };
+        public static Command StartGuardTask(int kind) => new Command { type = CommandType.StartGuardTask, spot = kind };
+        public static Command SetStrictness(int level) => new Command { type = CommandType.SetStrictness, spot = level };
+        public static Command AcceptGuardClient(int offerId) => new Command { type = CommandType.AcceptGuardClient, target = offerId };
+        public static Command StartResearch() => new Command { type = CommandType.StartResearch };
         public static Command BuyDronePad() => new Command { type = CommandType.BuyDronePad };
         public static Command Promote(int employeeId) => new Command { type = CommandType.PromoteEmployee, target = employeeId };
     }
@@ -138,6 +148,7 @@ namespace NexusIT.Core
         ContractsChanged,
         DataCenter,         // temperature, failures, repairs (id = device uid or 0)
         RobotChanged,       // id = target device, amount = RobotStatus
+        SoftwareChanged,    // team task, products, guard, research (amount 9 = NEXUS AI released)
         DroneFlight,        // id = job id, amount 1 = bringing a device, 0 = taking it back, 2 = pad built
     }
 
