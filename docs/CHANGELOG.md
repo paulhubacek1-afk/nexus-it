@@ -1,5 +1,37 @@
 # Changelog
 
+## Phase 4 – Mitarbeiter (2026-12-20)
+
+### Neu
+
+- **Personal** im Terminal (neuer Tab, ab Firmenlevel 2):
+  - Jeden Morgen 3 Bewerbungen. Bessere Bewerber kommen mit besserem Ruf.
+  - Jede Person hat Können (1–5), Tempo, Tagesgehalt, Motivation und Müdigkeit.
+  - Einstellen, Entlassen, Schulung (Können +1, 4 Stunden weg), Befördern (braucht Erfahrung, +20 % Gehalt, mehr Motivation und Tempo).
+- **IT-Techniker** arbeiten selbstständig:
+  - Sie brauchen eine eigene Werkbank; eine bleibt immer für dich.
+  - Sie holen sich den angenommenen Auftrag mit der knappsten Frist aus dem Eingangsregal, reparieren ihn und stellen ihn ins Abholregal.
+  - Ersatzteile nehmen sie aus dem Lager (keine Gebrauchtteile) oder kaufen sie zum Marktpreis; defekte Teile landen auf deinem Schrotthaufen.
+  - Weniger Können heißt längere Arbeit und öfter einen zweiten Anlauf.
+  - Ohne Geld, Antivirus- oder Installations-USB kommen sie nicht weiter und sagen das.
+- **Serveradmin** (ab Anbau, einer pro Serverraum): schaltet die Sicherung nach Überlast wieder ein und baut dafür notfalls den
+  neuesten Server aus, +20 % Hosting-Einnahmen, −10 % Stromrechnung.
+- **Arbeitstag** 7–20 Uhr. Müdigkeit steigt bei der Arbeit, ab 90 gibt es Pause, nachts erholt man sich.
+- **Gehälter** werden morgens abgebucht. Fehlt das Geld, wird es eine Schuld (Mahnwesen wie bei der Miete) und die Motivation
+  fällt; eine Pfändung drückt ebenfalls die Stimmung. Bei Motivation 0 wird gekündigt, ein angefangener PC geht ins Eingangsregal zurück.
+- **In der Welt**: Mitarbeiter sind als Figuren zu sehen, kommen morgens durchs Garagentor, gehen zu ihrem Platz, schrauben am PC,
+  strecken sich in der Pause, verschränken die Arme, wenn etwas fehlt, und gehen abends heim. Über dem Kopf stehen Name und Status.
+- Ziel-Leiste nach der Renovierung: „Ersten Techniker einstellen“. Erster Mitarbeiter wird mit einem Moment gefeiert.
+- Spielstand-Version 4 (alte Spielstände laden weiter).
+
+### Getestet
+
+- 10 neue Core-Tests (Bewerber, Einstellen, selbstständige Reparatur bis zur Auslieferung, gesperrte Werkbank, Feierabend,
+  Gehalt und Schulden, Kündigung, Pause, Schulung/Beförderung, Admin nach Überlast). Insgesamt 50 Core-Tests und 46 Unity-Tests bestanden.
+- Im Editor gespielt: Bewerbungen und Team im Terminal, Technikerin läuft zur Werkbank, repariert und liefert aus (Kunde zahlt),
+  geht um 20 Uhr nach Hause; Admin läuft in den Serverraum; Speichern und Laden mit Personal.
+- Windows-Build erfolgreich. Nicht getestet: Langzeit-Balancing über viele Spieltage, Mitarbeiter an platzierten Werkbänken im Anbau im Spiel.
+
 ## Intro und Animationen (2026-12-20)
 
 ### Neu

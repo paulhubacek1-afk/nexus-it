@@ -29,6 +29,10 @@ namespace NexusIT.Core
         DisconnectCable,
         ResetBreaker,
         UpgradeCircuit,
+        HireApplicant,
+        FireEmployee,
+        TrainEmployee,
+        PromoteEmployee,
     }
 
     /// <summary>
@@ -77,6 +81,10 @@ namespace NexusIT.Core
         public static Command DisconnectCable(int device, int port) => new Command { type = CommandType.DisconnectCable, target = device, spot = port };
         public static Command ResetBreaker() => new Command { type = CommandType.ResetBreaker };
         public static Command UpgradeCircuit() => new Command { type = CommandType.UpgradeCircuit };
+        public static Command Hire(int applicantId) => new Command { type = CommandType.HireApplicant, target = applicantId };
+        public static Command Fire(int employeeId) => new Command { type = CommandType.FireEmployee, target = employeeId };
+        public static Command Train(int employeeId) => new Command { type = CommandType.TrainEmployee, target = employeeId };
+        public static Command Promote(int employeeId) => new Command { type = CommandType.PromoteEmployee, target = employeeId };
     }
 
     public readonly struct CommandResult
@@ -117,6 +125,7 @@ namespace NexusIT.Core
         CablesChanged,
         PowerChanged,
         ServerStatus,
+        StaffChanged,
     }
 
     public enum Tone { Neutral, Good, Bad, Warning }

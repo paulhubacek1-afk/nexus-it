@@ -91,5 +91,28 @@ namespace NexusIT.Core
         }
 
         public static int WorkbenchSpots(int garageLevel) => garageLevel >= 2 ? 2 : 1;
+
+        // Staff (phase 4). Technicians need a workbench of their own; one bench always stays free for the player.
+        public const int StaffMinLevel = 2;
+        public const int AdminMinGarageLevel = 3;
+        public const int ApplicantCount = 3;
+        public const int WorkStartHour = 7;
+        public const int WorkEndHour = 20;
+        public static long Salary(EmployeeRole role, int skill) => role == EmployeeRole.ServerAdmin ? 70_00 + 20_00 * skill : 35_00 + 15_00 * skill;
+        public const int MaxSkill = 5;
+        public static long TrainingCost(int skill) => 120_00 * skill;
+        public const int TrainingMinutes = 4 * 60;
+        public static readonly string[] Ranks = { "Junior", "Fachkraft", "Senior", "Teamleitung" };
+        public static readonly int[] RankXp = { 0, 60, 180, 400 };
+        public const int PromotionSalaryPercent = 20;
+        public const int RepairBaseMinutes = 90;
+        public const int RepairMinutesPerFault = 60;
+        public const float FatiguePerWorkMinute = 0.11f;
+        public const int RestAtFatigue = 90;
+        public const int RestMinutes = 45;
+        public const int UnpaidMotivationLoss = 25;
+        public const int StaffSeizureMotivationLoss = 30;
+        public const int AdminHostingBonusPercent = 20;
+        public const int AdminEnergySavingPercent = 10;
     }
 }

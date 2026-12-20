@@ -56,6 +56,19 @@ Assets/NexusIT/Tests/EditMode   NUnit-Tests der Simulation
 - `FacilityController` baut Möbel, Geräte, Ports und Kabel aus dem Zustand. Platzierte Werkbänke melden ihren Ablageplatz
   und ihren Monitor beim `WorldController` an, damit PCs dort wie auf den festen Werkbänken stehen.
 
+## Mitarbeiter (Phase 4)
+
+- `EmployeeState` im Spielstand (Liste `employees`, Bewerber in `applicants`); Logik in `Simulation.Staff.cs`.
+  Bewerber werden jeden Morgen deterministisch aus dem Spielstand-Zufall erzeugt.
+- Jede Spielminute in der Arbeitszeit: Ein freier Techniker nimmt den angenommenen Auftrag mit der knappsten Frist aus dem
+  Eingangsregal, stellt den PC auf seine Werkbank und arbeitet `workTotal` Einheiten ab (Tempo × Motivation × Müdigkeit).
+  Am Ende tauscht er alle defekten Teile (erst Lager, sonst Neuteil zum Marktpreis), repariert das System und stellt den PC ins
+  Abholregal – derselbe `Deliver`-Weg wie beim Spieler. Fehlt Geld oder ein USB-Stick, ist er „blockiert“ und versucht es erneut.
+- Die Werkbank eines Technikers gehört ihm: Spielerbefehle auf diesem Platz werden abgelehnt.
+- Gehälter laufen morgens über denselben Mahnweg wie Miete und Kreditrate.
+- `StaffController` erzeugt pro Mitarbeiter eine `EmployeeView` (Figur aus Grundkörpern) und gibt ihr den Standplatz an der
+  Werkbank. Die Figur zeigt nur an, was die Simulation entscheidet.
+
 ## Vorbereitung für Multiplayer (Phase 9)
 
 Die Trennung ist so gebaut, dass NEXUS CONNECT keinen Umbau der Spiellogik braucht:

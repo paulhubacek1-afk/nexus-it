@@ -189,6 +189,7 @@ namespace NexusIT.Core
             if (f.spot >= 0)
             {
                 if (State.ComputerAt(SpotArea.Workbench, f.spot) != null) return CommandResult.Fail("Erst das Gerät von der Werkbank nehmen.");
+                if (State.BenchOwner(f.spot) is EmployeeState owner) return CommandResult.Fail($"Das ist die Werkbank von {owner.name}.");
             }
             foreach (var d in F.devices) if (d.rackUid == uid) return CommandResult.Fail("Erst alle Geräte aus dem Rack ausbauen.");
 
@@ -364,6 +365,7 @@ namespace NexusIT.Core
                 if (def != null && d.onlineMinutes > 0) total += def.incomeCentsPerHour * Math.Min(60, d.onlineMinutes) / 60;
                 d.onlineMinutes = 0;
             }
+            if (total > 0 && HasAdmin) total += total * Balance.AdminHostingBonusPercent / 100;
             if (total <= 0) return;
             F.hostingEarnedCents += total;
             F.hostingTodayCents += total;
@@ -379,6 +381,7 @@ namespace NexusIT.Core
             }
             if (F.energyWattMinutes <= 0) return;
             long cents = F.energyWattMinutes * Balance.EnergyCentsPerKwh / 60_000;
+            if (HasAdmin) cents -= cents * Balance.AdminEnergySavingPercent / 100;
             F.energyWattMinutes = 0;
             if (cents <= 0) return;
             if (State.company.moneyCents >= cents) Spend(cents, "Stromrechnung");

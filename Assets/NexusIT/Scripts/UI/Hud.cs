@@ -309,9 +309,11 @@ namespace NexusIT.Game
             if (c.garageLevel >= 3)
             {
                 if (sim.State.facility.firstServerOnline)
-                    return "Ziel erreicht: Der erste Server ist online! Mehr Server = mehr Hosting-Einnahmen. Nächste Phase: Mitarbeiter.";
+                    return "Ziel erreicht: Der erste Server ist online! Mehr Server = mehr Hosting-Einnahmen. Ein Serveradmin (Terminal: Personal) passt auf die Sicherung auf.";
                 return "ZIEL: Ersten Server online bringen  ·  Rack, Server und Kabel  →  Terminal: Ausbau";
             }
+            if (c.garageLevel == 2 && sim.TechnicianCount == 0)
+                return "ZIEL: Ersten Techniker einstellen  ·  er übernimmt Aufträge an Werkbank 2  →  Terminal: Personal";
             if (c.garageLevel == 2)
             {
                 bool am = c.moneyCents >= Balance.AnnexCostCents, al = c.level >= Balance.AnnexMinLevel, ar = c.reputation >= Balance.AnnexMinReputation;
@@ -388,6 +390,13 @@ namespace NexusIT.Game
                 case SimEventType.Seizure:
                 case SimEventType.PowerChanged:
                 case SimEventType.ServerStatus:
+                case SimEventType.StaffChanged:
+                    if (string.IsNullOrEmpty(e.text)) break;
+                    if (e.type == SimEventType.StaffChanged && e.amount > 0 && GameRoot.Instance.Sim.State.employees.Count == 1)
+                    {
+                        Moment("Erster Mitarbeiter!", e.text);
+                        break;
+                    }
                     if (e.type == SimEventType.ServerStatus && e.text != null && e.text.StartsWith("Dein erster Server"))
                     {
                         Moment("Erster Server online!", e.text);

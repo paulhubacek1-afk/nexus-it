@@ -153,6 +153,33 @@ namespace NexusIT.Core
         public bool firstServerOnline;
     }
 
+    public enum EmployeeRole { Technician, ServerAdmin }
+    public enum EmployeeStatus { OffDuty, Idle, Working, Resting, Training, Blocked }
+
+    /// <summary>An applicant or an employee (phase 4). Same data: hiring moves the record from one list to the other.</summary>
+    [Serializable]
+    public class EmployeeState
+    {
+        public int id;
+        public string name;
+        public EmployeeRole role;
+        public int skill;               // 1..5: fewer mistakes, shorter repairs
+        public int speedPercent;        // personal work pace, 80..130
+        public long salaryCents;        // per day, paid at 08:00
+        public float motivation;        // 0..100; at 0 they quit
+        public float fatigue;           // 0..100; rises while working, falls at night and on breaks
+        public int xp;
+        public int rank;                // index into Balance.Ranks
+        public int bench = -1;          // workbench spot of a technician
+        public int computerId;          // PC being repaired (0 = none)
+        public float workDone, workTotal;
+        public EmployeeStatus status;
+        public long busyUntilMinute;    // end of break or training
+        public string note = "";        // why work is blocked, shown in the terminal
+        public int jobsDone;
+        public long hiredMinute;
+    }
+
     [Serializable]
     public class GameStats
     {
@@ -175,7 +202,7 @@ namespace NexusIT.Core
     [Serializable]
     public class GameState
     {
-        public int saveVersion = 3;
+        public int saveVersion = 4;
         public int seed;
         public uint rng;
         public long minute;             // game time in minutes since day 1, 00:00
@@ -193,6 +220,9 @@ namespace NexusIT.Core
         public List<int> marketYesterday = new List<int>();
         public List<string> regulars = new List<string>();
         public FacilityState facility = new FacilityState();
+        public List<EmployeeState> employees = new List<EmployeeState>();
+        public List<EmployeeState> applicants = new List<EmployeeState>();
+        public long applicantsDay;
 
         public int Day => (int)(minute / (24 * 60)) + 1;
         public int HourOfDay => (int)(minute / 60 % 24);
@@ -213,6 +243,19 @@ namespace NexusIT.Core
         public InventoryItem Item(int uid)
         {
             foreach (var i in inventory) if (i.uid == uid) return i;
+            return null;
+        }
+
+        public EmployeeState Employee(int id)
+        {
+            foreach (var e in employees) if (e.id == id) return e;
+            return null;
+        }
+
+        /// <summary>The technician whose own workbench this is, or null.</summary>
+        public EmployeeState BenchOwner(int spot)
+        {
+            foreach (var e in employees) if (e.role == EmployeeRole.Technician && e.bench == spot) return e;
             return null;
         }
 

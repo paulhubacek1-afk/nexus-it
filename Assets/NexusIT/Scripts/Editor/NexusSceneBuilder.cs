@@ -822,6 +822,7 @@ namespace NexusIT.EditorTools
             world.Configure(_baseLit, hold, fp, spawn);
             EditorUtility.SetDirty(world);
             sys.AddComponent<FacilityController>();
+            sys.AddComponent<StaffController>();
             var cables = sys.AddComponent<CableController>();
             cables.Configure(hold, interactor);
             EditorUtility.SetDirty(cables);

@@ -7,7 +7,7 @@ Du nimmst Reparaturaufträge an, findest den Fehler, tauschst Teile, lieferst au
 
 ![Werkbank nach bestandenem Funktionstest](docs/img/werkbank.png)
 
-## Stand: Phase 3 – Garage mit Anbau und Serverraum
+## Stand: Phase 4 – Mitarbeiter
 
 Was jetzt im Spiel steckt:
 
@@ -32,6 +32,12 @@ Was jetzt im Spiel steckt:
   **Garagen-Renovierung** (1.200 €, Level 2, Ruf 30): helleres Licht, gestrichene Wände, zweite Werkbank, Firmenlogo.
   Danach der **Anbau** (2.500 €, Level 3, Ruf 35) und der erste Server.
 - **Hauptmenü, Pause, Einstellungen** (Lautstärke, Maus-Empfindlichkeit), **Speichern/Laden** in 3 Slots plus Autosave.
+- **Mitarbeiter** (ab Level 2, Terminal → *Personal*): Jeden Morgen gibt es neue Bewerbungen. IT-Techniker holen sich
+  angenommene Aufträge aus dem Eingangsregal, reparieren sie an ihrer eigenen Werkbank (fehlende Teile kaufen sie zum
+  Marktpreis) und stellen sie ins Abholregal. Ein Serveradmin schaltet nach Überlast die Sicherung wieder ein, baut notfalls
+  einen Server aus und bringt mehr Hosting-Geld. Jeder hat Können, Tempo, Gehalt, Motivation und Müdigkeit; Schulungen und
+  Beförderungen machen das Team besser. Ohne Gehalt sinkt die Stimmung, bei Motivation 0 wird gekündigt. Mitarbeiter
+  arbeiten sichtbar in der Garage, kommen morgens durchs Tor und gehen abends heim.
 - **Startsequenz und Animationen**: Studio-Logo-Video, „NEXUS OS“-Boot mit Glitch-Logo, animierter Titel,
   Röhrenmonitor-Terminal, einfliegendes HUD, Tageskarte, Garagentor, Funken und Staub, Notbeleuchtung.
 - Komplett **offline** spielbar. Keine Konten, keine kostenpflichtigen Dienste.
@@ -39,6 +45,8 @@ Was jetzt im Spiel steckt:
 ![Renovierte Garage](docs/img/garage-renoviert.png)
 
 ![Startsequenz: NEXUS OS bootet](docs/img/intro-nexus.png)
+
+![Eine Technikerin repariert selbstständig an Werkbank 2](docs/img/mitarbeiter.png)
 
 ## Steuerung
 

@@ -40,7 +40,9 @@ namespace NexusIT.Core
             if (s.facility.furniture == null) s.facility.furniture = new List<PlacedFurniture>();
             if (s.facility.devices == null) s.facility.devices = new List<RackDevice>();
             if (s.facility.cables == null) s.facility.cables = new List<CableLink>();
-            s.saveVersion = 3;
+            if (s.employees == null) s.employees = new List<EmployeeState>();
+            if (s.applicants == null) s.applicants = new List<EmployeeState>();
+            s.saveVersion = 4;
         }
 
         // ------------------------------------------------------------------ new game
@@ -125,10 +127,12 @@ namespace NexusIT.Core
             }
 
             FacilityMinute();
+            StaffMinute();
 
             bool morning = s.minute % (24 * 60) == Balance.DayStartHour * 60;
             if (morning) UpdateMarket();
             if (morning) BillEnergy();
+            if (morning) StaffMorning();
             if (s.minute >= s.company.nextRentMinute) DueRent();
             if (morning && !s.company.bankrupt) DueLoanRate();
         }
@@ -165,6 +169,10 @@ namespace NexusIT.Core
                 case CommandType.DisconnectCable: return DisconnectCable(cmd.target, cmd.spot);
                 case CommandType.ResetBreaker: return ResetBreaker();
                 case CommandType.UpgradeCircuit: return UpgradeCircuit();
+                case CommandType.HireApplicant: return Hire(cmd.target);
+                case CommandType.FireEmployee: return Fire(cmd.target);
+                case CommandType.TrainEmployee: return Train(cmd.target);
+                case CommandType.PromoteEmployee: return Promote(cmd.target);
                 default: return CommandResult.Fail("Unbekannter Befehl.");
             }
         }
@@ -363,6 +371,8 @@ namespace NexusIT.Core
             foreach (var c in State.computers)
                 if (c.area == SpotArea.Carried && c.carriedBy == playerId) return CommandResult.Fail("Du trägst schon ein Gerät.");
             if (pc.area == SpotArea.Pickup) return CommandResult.Fail("Das Gerät wartet auf den Kunden.");
+            if (pc.area == SpotArea.Workbench && State.BenchOwner(pc.spot) is EmployeeState worker)
+                return CommandResult.Fail($"{worker.name} arbeitet an diesem Gerät.");
 
             pc.area = SpotArea.Carried;
             pc.spot = 0;
@@ -381,6 +391,8 @@ namespace NexusIT.Core
                     : area == SpotArea.Pickup && spot >= 0 && spot < Balance.PickupSpots;
             if (!exists) return CommandResult.Fail("Dieser Platz ist nicht verfügbar.");
             if (State.ComputerAt(area, spot) != null) return CommandResult.Fail("Der Platz ist belegt.");
+            if (area == SpotArea.Workbench && State.BenchOwner(spot) is EmployeeState owner)
+                return CommandResult.Fail($"Das ist die Werkbank von {owner.name}. Stell das Gerät ins Eingangsregal, dann holt sie/er es sich.");
 
             var job = State.Job(pc.jobId);
             if (area == SpotArea.Pickup && (job == null || job.status != JobStatus.Repaired))
@@ -462,6 +474,7 @@ namespace NexusIT.Core
             var pc = State.Computer(pcId);
             if (pc == null) { err = CommandResult.Fail("Gerät nicht gefunden."); return null; }
             if (pc.area != SpotArea.Workbench) { err = CommandResult.Fail("Das Gerät muss dafür auf der Werkbank stehen."); return null; }
+            if (State.BenchOwner(pc.spot) is EmployeeState worker) { err = CommandResult.Fail($"{worker.name} arbeitet an diesem Gerät."); return null; }
             err = CommandResult.Ok();
             return pc;
         }
@@ -664,6 +677,7 @@ namespace NexusIT.Core
             c.dunningStage = 0;
             c.seizures++;
             AddReputation(-10);
+            StaffShock(Balance.StaffSeizureMotivationLoss, "die Pfändung");
             Emit(SimEventType.InventoryChanged, 0, 0, null, Tone.Neutral);
             Emit(SimEventType.Seizure, 0, fromAccount, $"PFÄNDUNG: Der Gerichtsvollzieher nimmt {Money.Format(fromAccount)} vom Konto" +
                 (taken > 0 ? $" und {taken} Teil(e) aus dem Lager mit" : "") + ". Die Schulden sind gedeckt, der Ruf hat gelitten.", Tone.Bad);

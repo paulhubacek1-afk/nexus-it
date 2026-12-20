@@ -24,10 +24,16 @@ Sicherung und Ausbaustufen, Hosting-Einnahmen pro Stunde und tägliche Stromrech
 Offen für später: Umzug in ein eigenes Gebäude mit Mietvertrag, Lager und Werkstatt als eigene Räume, Patchpanel,
 Kabelwege an der Wand, Kühlung und Hitze im Serverraum.
 
-## Phase 4 – Mitarbeiter
+## Phase 4 – Mitarbeiter ✅
 
-- Bewerbungen, Einstellung, Gehalt, Fähigkeiten, Müdigkeit und Zufriedenheit.
-- Mitarbeiter übernehmen Aufträge an eigenen Werkbänken (dafür ist die Logik schon befehlsbasiert, siehe Architektur).
+Täglich neue Bewerbungen ab Level 2, Einstellung und Entlassung, Tagesgehalt, Können (1–5), Tempo, Motivation und Müdigkeit,
+Schulungen und Beförderungen (Junior → Fachkraft → Senior → Teamleitung). IT-Techniker holen sich angenommene Aufträge aus dem
+Eingangsregal und reparieren sie an der eigenen Werkbank, ein Serveradmin hält den Serverraum am Laufen. Mitarbeiter sind als
+Figuren in der Welt zu sehen, kommen morgens durchs Tor und gehen abends.
+
+Offen für später: weitere Rollen aus dem Konzept (Netzwerk-Admin, Programmierer, Webdesigner, Support, Buchhaltung,
+Projektmanagement) mit den Systemen, die sie brauchen; Aufträge gezielt zuweisen; Wege um Hindernisse (Mitarbeiter laufen
+heute auf festen Wegpunkten und weichen dem Spieler nicht aus); echte Figurenmodelle und Animationen.
 
 ## Phase 5 – Karrierezweige und XP-Shop
 

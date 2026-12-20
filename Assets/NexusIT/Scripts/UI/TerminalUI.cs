@@ -16,7 +16,7 @@ namespace NexusIT.Game
     {
         public static TerminalUI Instance { get; private set; }
 
-        enum Tab { Jobs, Shop, Build, Bank, Company }
+        enum Tab { Jobs, Shop, Build, Staff, Bank, Company }
 
         Canvas _canvas;
         RectTransform _content;
@@ -71,14 +71,15 @@ namespace NexusIT.Game
             var tabs = UiKit.Rect(win.transform, "Tabs");
             tabs.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(32, -70), new Vector2(-64, 56));
             UiKit.HList(tabs, 12);
-            _tabButtons[Tab.Jobs] = UiKit.Button(tabs, "Aufträge", () => Show(Tab.Jobs), 190);
-            _tabButtons[Tab.Shop] = UiKit.Button(tabs, "Teilehandel", () => Show(Tab.Shop), 200);
-            _tabButtons[Tab.Build] = UiKit.Button(tabs, "Ausbau & Server", () => Show(Tab.Build), 240);
-            _tabButtons[Tab.Bank] = UiKit.Button(tabs, "Bank", () => Show(Tab.Bank), 120);
-            _tabButtons[Tab.Company] = UiKit.Button(tabs, "Firma & Finanzen", () => Show(Tab.Company), 250);
+            _tabButtons[Tab.Jobs] = UiKit.Button(tabs, "Aufträge", () => Show(Tab.Jobs), 160);
+            _tabButtons[Tab.Shop] = UiKit.Button(tabs, "Teilehandel", () => Show(Tab.Shop), 170);
+            _tabButtons[Tab.Build] = UiKit.Button(tabs, "Ausbau & Server", () => Show(Tab.Build), 230);
+            _tabButtons[Tab.Staff] = UiKit.Button(tabs, "Personal", () => Show(Tab.Staff), 150);
+            _tabButtons[Tab.Bank] = UiKit.Button(tabs, "Bank", () => Show(Tab.Bank), 105);
+            _tabButtons[Tab.Company] = UiKit.Button(tabs, "Finanzen", () => Show(Tab.Company), 150);
             var spacer = UiKit.Rect(tabs, "Spacer");
             UiKit.Size(spacer, -1, 10, 1);
-            UiKit.Button(tabs, "Schließen [ESC]", Close, 220);
+            UiKit.Button(tabs, "Schließen [ESC]", Close, 235);
 
             var scrollHost = UiKit.Rect(win.transform, "Body");
             scrollHost.Anchor(new Vector2(0, 0), new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(-64, -190));
@@ -205,6 +206,7 @@ namespace NexusIT.Game
                 case Tab.Jobs: BuildJobs(sim); break;
                 case Tab.Shop: BuildShop(sim); break;
                 case Tab.Build: BuildExpansion(sim); break;
+                case Tab.Staff: BuildStaff(sim); break;
                 case Tab.Bank: BuildBank(sim); break;
                 case Tab.Company: BuildCompany(sim); break;
             }
@@ -445,6 +447,83 @@ namespace NexusIT.Game
                 string reason = sim.OfflineReason(d);
                 string state = reason == null ? $"<color={Palette.Rich(Palette.Money)}>ONLINE</color>" : $"<color={Palette.Rich(Palette.Warning)}>OFFLINE</color> – {reason}";
                 Note($"{def?.name} · Rack-Einschub {d.slot + 1} · {state}");
+            }
+        }
+
+        static string Bar(float value, int width = 10)
+        {
+            int n = Mathf.Clamp(Mathf.RoundToInt(value / 100f * width), 0, width);
+            return new string('█', n) + "<color=#FFFFFF30>" + new string('█', width - n) + "</color>";
+        }
+
+        static string Stars(int skill) => new string('■', skill) + "<color=#FFFFFF40>" + new string('■', Balance.MaxSkill - skill) + "</color>";
+
+        void StaffAction(Command cmd)
+        {
+            var r = GameRoot.Instance.Execute(cmd);
+            if (r.ok) Sfx.Play(SfxId.Confirm);
+            Show(Tab.Staff);
+        }
+
+        void BuildStaff(Simulation sim)
+        {
+            var s = sim.State;
+            if (!sim.StaffUnlocked)
+            {
+                Section("Personal");
+                Note($"Ab Firmenlevel {Balance.StaffMinLevel} melden sich Bewerber. Techniker brauchen eine eigene Werkbank – " +
+                     "die zweite gibt es mit der Garagen-Renovierung. Eine Werkbank bleibt immer für dich.");
+                return;
+            }
+
+            Section($"Team ({s.employees.Count})");
+            if (s.employees.Count == 0) Note("Noch niemand eingestellt. Techniker holen sich angenommene Aufträge aus dem Eingangsregal, reparieren sie an ihrer Werkbank und stellen sie ins Abholregal.");
+            long payroll = 0;
+            foreach (var e in s.employees)
+            {
+                payroll += e.salaryCents;
+                var row = Row(132);
+                var who = Text(row, $"<b>{e.name}</b>\n<color={Palette.Rich(Palette.Accent)}>{Simulation.RoleName(e.role)} · {Balance.Ranks[e.rank]}</color>\n" +
+                                    $"<color={Palette.Rich(Palette.TextDim)}>{(e.role == EmployeeRole.Technician ? $"Werkbank {e.bench + 1} · " : "")}{e.jobsDone} Aufträge</color>", 19, Palette.Text, 270);
+                Color mood = e.motivation >= 50 ? Palette.Money : e.motivation >= 25 ? Palette.Warning : new Color(1f, 0.35f, 0.3f);
+                Text(row, $"Können {Stars(e.skill)}   Tempo {e.speedPercent} %\n" +
+                          $"Motivation <color={Palette.Rich(mood)}>{Bar(e.motivation)}</color> {(int)e.motivation}\n" +
+                          $"Müdigkeit {Bar(e.fatigue)} {(int)e.fatigue}\n" +
+                          $"<color={Palette.Rich(Palette.TextDim)}>{Simulation.StatusText(e)} · Erfahrung {e.xp}/{sim.StaffXpForNextRank(e)} · {Money.Format(e.salaryCents)}/Tag</color>", 17, Palette.Text, -1, 1);
+                var buttons = UiKit.Rect(row, "Buttons");
+                UiKit.VList(buttons, 6, 0, TextAnchor.MiddleCenter);
+                UiKit.Size(buttons, 230, -1);
+                int id = e.id;
+                bool canTrain = e.skill < Balance.MaxSkill && e.status != EmployeeStatus.Training && e.computerId == 0;
+                var t = UiKit.Button(buttons, e.skill < Balance.MaxSkill ? $"Schulung {Money.Format(Balance.TrainingCost(e.skill))}" : "Ausgelernt",
+                    () => StaffAction(Command.Train(id)), 230, 36, accent: canTrain && s.company.moneyCents >= Balance.TrainingCost(e.skill));
+                t.interactable = canTrain;
+                bool canPromote = sim.CanPromote(e, out _);
+                var p = UiKit.Button(buttons, e.rank + 1 < Balance.Ranks.Length ? $"Befördern: {Balance.Ranks[e.rank + 1]}" : "Höchste Stufe",
+                    () => StaffAction(Command.Promote(id)), 230, 36, accent: canPromote);
+                p.interactable = canPromote;
+                UiKit.Button(buttons, "Entlassen", () => StaffAction(Command.Fire(id)), 230, 36);
+                foreach (var label in buttons.GetComponentsInChildren<TMPro.TextMeshProUGUI>()) label.fontSize = 17;
+            }
+            if (payroll > 0) Note($"Gehälter zusammen: {Money.Format(payroll)} pro Tag, abgebucht um 08:00. Arbeitszeit {Balance.WorkStartHour}–{Balance.WorkEndHour} Uhr. " +
+                                  "Bleibt das Gehalt aus, wird es eine Schuld wie die Miete und die Stimmung kippt. Bei Motivation 0 wird gekündigt.");
+
+            Section("Bewerbungen von heute");
+            if (s.applicants.Count == 0) Note("Heute keine Bewerbungen. Morgen früh kommen neue.");
+            foreach (var a in s.applicants)
+            {
+                bool ok = sim.CanHire(a, out string reason);
+                var row = Row(96);
+                Text(row, $"<b>{a.name}</b>\n<color={Palette.Rich(Palette.Accent)}>{Simulation.RoleName(a.role)}</color>", 19, Palette.Text, 270);
+                string what = a.role == EmployeeRole.ServerAdmin
+                    ? $"Schaltet nach Überlast die Sicherung wieder ein (baut notfalls Server aus), +{Balance.AdminHostingBonusPercent} % Hosting, -{Balance.AdminEnergySavingPercent} % Strom."
+                    : "Repariert angenommene Aufträge selbstständig an der eigenen Werkbank.";
+                Text(row, $"Können {Stars(a.skill)}   Tempo {a.speedPercent} %   Motivation {(int)a.motivation}\n<color={Palette.Rich(Palette.TextDim)}>{what}</color>\n" +
+                          $"<color={Palette.Rich(ok ? Palette.TextDim : Palette.Warning)}>{(ok ? "Kann sofort anfangen" : reason)}</color>", 17, Palette.Text, -1, 1);
+                Text(row, $"<b>{Money.Format(a.salaryCents)}</b>\n<color={Palette.Rich(Palette.TextDim)}>pro Tag</color>", 22, Palette.Money, 130);
+                int id = a.id;
+                var b = UiKit.Button(row, "Einstellen", () => StaffAction(Command.Hire(id)), 190, 56, accent: ok);
+                b.interactable = ok;
             }
         }
 
