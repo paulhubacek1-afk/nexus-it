@@ -15,7 +15,7 @@ namespace NexusIT.Game
                 var sim = GameRoot.Instance?.Sim;
                 if (sim == null) return null;
                 int n = 0;
-                foreach (var i in sim.State.inventory) if (i.kind == ItemKind.Part && i.defective) n++;
+                foreach (var i in sim.State.inventory) if (i.kind == ItemKind.Part && i.KnownDefective) n++;
                 return n == 0 ? "Keine defekten Teile im Inventar" : $"{n} defekte Teile im Inventar";
             }
         }

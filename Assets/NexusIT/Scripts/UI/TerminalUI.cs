@@ -15,7 +15,7 @@ namespace NexusIT.Game
     {
         public static TerminalUI Instance { get; private set; }
 
-        enum Tab { Jobs, Shop, Company }
+        enum Tab { Jobs, Shop, Bank, Company }
 
         Canvas _canvas;
         RectTransform _content;
@@ -66,6 +66,7 @@ namespace NexusIT.Game
             UiKit.HList(tabs, 12);
             _tabButtons[Tab.Jobs] = UiKit.Button(tabs, "Aufträge", () => Show(Tab.Jobs), 240);
             _tabButtons[Tab.Shop] = UiKit.Button(tabs, "Teilehandel", () => Show(Tab.Shop), 240);
+            _tabButtons[Tab.Bank] = UiKit.Button(tabs, "Bank", () => Show(Tab.Bank), 160);
             _tabButtons[Tab.Company] = UiKit.Button(tabs, "Firma & Finanzen", () => Show(Tab.Company), 280);
             var spacer = UiKit.Rect(tabs, "Spacer");
             UiKit.Size(spacer, -1, 10, 1);
@@ -127,6 +128,7 @@ namespace NexusIT.Game
             {
                 case Tab.Jobs: BuildJobs(sim); break;
                 case Tab.Shop: BuildShop(sim); break;
+                case Tab.Bank: BuildBank(sim); break;
                 case Tab.Company: BuildCompany(sim); break;
             }
         }
@@ -173,7 +175,8 @@ namespace NexusIT.Game
                 offers++;
                 var model = sim.Content.Model(j.modelId);
                 var row = Row(118);
-                Text(row, $"<b>{j.customer}</b>\n<color={Palette.Rich(Palette.TextDim)}>{model?.name}</color>\n<size=16>{Difficulty(j.difficulty)}</size>", 20, Palette.Text, 300);
+                string tag = j.regular ? $" <size=15><color={Palette.Rich(Palette.Money)}>STAMMKUNDE</color></size>" : "";
+                Text(row, $"<b>{j.customer}</b>{tag}\n<color={Palette.Rich(Palette.TextDim)}>{model?.name}</color>\n<size=16>{Difficulty(j.difficulty)}</size>", 20, Palette.Text, 300);
                 Text(row, $"<i>{j.symptom}</i>", 19, Palette.Text, -1, 1);
                 Text(row, $"<color={Palette.Rich(Palette.Money)}><b>{Money.Format(j.budgetCents)}</b></color>\n<size=16>+{j.xpReward} XP\nläuft ab in {Hud.FormatDuration(j.offeredUntilMinute - s.minute)}</size>", 20, Palette.Text, 210);
                 int id = j.id;
@@ -228,25 +231,89 @@ namespace NexusIT.Game
                 b.interactable = !owned;
             }
 
+            Note($"Teilepreise ändern sich jeden Morgen um 08:00. Gebrauchte Teile kosten {Balance.UsedPricePercent} % – etwa jedes {100 / Balance.UsedDefectChancePercent}. ist aber defekt, " +
+                 "und das merkst du erst im PC (Diagnose-Stick oder Funktionstest).");
             foreach (PartType type in System.Enum.GetValues(typeof(PartType)))
             {
-                Section(PartTypeNames.German(type));
+                int market = sim.MarketPercent(type);
+                int trend = sim.MarketTrend(type);
+                string trendText = trend == 0 ? "unverändert" : trend > 0 ? $"+{trend} % seit gestern" : $"{trend} % seit gestern";
+                Color trendColor = trend > 0 ? Palette.Warning : trend < 0 ? Palette.Money : Palette.TextDim;
+                Section($"{PartTypeNames.German(type)}   <size=18><color={Palette.Rich(Palette.TextDim)}>Marktpreis {market} %</color>  <color={Palette.Rich(trendColor)}>{trendText}</color></size>");
                 foreach (var p in sim.Content.parts)
                 {
                     if (p.type != type) continue;
                     int have = 0;
-                    foreach (var i in s.inventory) if (i.defId == p.id && !i.defective) have++;
+                    foreach (var i in s.inventory) if (i.defId == p.id && !i.KnownDefective) have++;
                     var row = Row(62);
                     Text(row, $"<b>{p.name}</b>", 20, Palette.Text, -1, 1);
                     string gen = type == PartType.Cpu || type == PartType.Ram ? $"Generation {p.tier} (muss zum Mainboard passen)" : $"Klasse {p.tier}";
-                    Text(row, gen, 17, Palette.TextDim, 360);
-                    Text(row, have > 0 ? $"im Lager: {have}" : "", 17, Palette.Accent, 130);
-                    Text(row, Money.Format(p.priceCents), 20, Palette.Money, 110);
+                    Text(row, gen, 17, Palette.TextDim, 270);
+                    Text(row, have > 0 ? $"im Lager: {have}" : "", 17, Palette.Accent, 120);
+                    long price = sim.MarketPrice(p);
+                    long used = sim.UsedPrice(p);
                     string id = p.id;
-                    var b = UiKit.Button(row, "Kaufen", () => Buy(id), 150, 44, accent: true);
-                    b.interactable = s.company.moneyCents >= p.priceCents;
+                    var b = UiKit.Button(row, $"Neu {Money.Format(price)}", () => Buy(id), 180, 44, accent: true);
+                    b.interactable = s.company.moneyCents >= price;
+                    var u = UiKit.Button(row, $"Gebraucht {Money.Format(used)}", () => BuyUsed(id), 250, 44);
+                    u.interactable = s.company.moneyCents >= used;
                 }
             }
+        }
+
+        void BuyUsed(string defId)
+        {
+            var r = GameRoot.Instance.Execute(Command.BuyUsed(defId));
+            if (r.ok) Sfx.Play(SfxId.Confirm);
+            Show(Tab.Shop);
+        }
+
+        void BuildBank(Simulation sim)
+        {
+            var s = sim.State;
+            var c = s.company;
+            Section("Laufender Kredit");
+            if (c.loanBalanceCents > 0)
+            {
+                var row = Row(120);
+                long early = sim.EarlyRepayAmount();
+                Text(row, $"Restschuld bei der Bank: <b>{Money.Format(c.loanBalanceCents)}</b>\n" +
+                          $"Tagesrate {Money.Format(c.loanInstallmentCents)}, wird jeden Morgen um 08:00 abgebucht.\n" +
+                          $"<color={Palette.Rich(Palette.TextDim)}>Platzt eine Rate, startet das Mahnwesen – genau wie bei der Miete.</color>", 19, Palette.Text, -1, 1);
+                var b = UiKit.Button(row, $"Sofort tilgen ({Money.Format(early)})", () =>
+                {
+                    var r = GameRoot.Instance.Execute(Command.RepayLoan());
+                    if (r.ok) Sfx.Play(SfxId.Confirm);
+                    Show(Tab.Bank);
+                }, 340, 56, accent: c.moneyCents >= early);
+                b.interactable = c.moneyCents >= early;
+            }
+            else Note("Kein laufender Kredit.");
+
+            Section("Kreditangebote");
+            Note($"Feste Zinsen von {Balance.LoanInterestPercent} %, zurückgezahlt in {Balance.LoanDays} Tagesraten. Immer nur ein Kredit gleichzeitig. " +
+                 "Wer vorzeitig tilgt, bekommt die halben Restzinsen erlassen.");
+            for (int i = 0; i < Balance.LoanAmountsCents.Length; i++)
+            {
+                int index = i;
+                bool ok = sim.LoanAvailable(i, out string reason);
+                var row = Row(92);
+                Text(row, $"<b>{Money.Format(Balance.LoanAmountsCents[i])}</b>", 30, Palette.Money, 200);
+                Text(row, $"Zurück: {Money.Format(Simulation.LoanTotal(i))} · Tagesrate {Money.Format(Simulation.LoanRate(i))}\n" +
+                          $"<color={Palette.Rich(ok ? Palette.TextDim : Palette.Warning)}>{(ok ? "Verfügbar" : reason)}</color>", 19, Palette.Text, -1, 1);
+                var b = UiKit.Button(row, "Kredit aufnehmen", () =>
+                {
+                    var r = GameRoot.Instance.Execute(Command.TakeLoan(index));
+                    if (r.ok) Sfx.Play(SfxId.Confirm);
+                    Show(Tab.Bank);
+                }, 260, 56, accent: ok);
+                b.interactable = ok;
+            }
+
+            Section("Mahnwesen");
+            Note("Geplatzte Miete oder Kreditrate: Zahlungserinnerung → Mahnung (+" + Money.Format(Balance.DunningFeeCents) + ") → Inkasso (+" +
+                 Money.Format(Balance.CollectionFeeCents) + ") → Pfändung. Der Gerichtsvollzieher nimmt das Konto und Lagerteile zum halben Wert; " +
+                 "Schraubendreher, Diagnose-Stick und Installations-USB sind als Arbeitswerkzeug geschützt. Reicht das nicht, ist die Firma insolvent.");
         }
 
         void Buy(string defId)
@@ -268,7 +335,7 @@ namespace NexusIT.Game
                 0 => "keine",
                 1 => "Zahlungserinnerung",
                 2 => "Mahnung",
-                3 => "Inkasso – nächste Stufe Insolvenz!",
+                3 => "Inkasso – nächste Stufe Pfändung!",
                 _ => "Insolvenz",
             };
             Text(row, $"Garagenmiete: {Money.Format(c.rentCents)} alle {Balance.RentIntervalDays} Tage, nächste Abbuchung in {Hud.FormatDuration(c.nextRentMinute - s.minute)}\n" +
@@ -287,7 +354,7 @@ namespace NexusIT.Game
             string req(bool ok, string t) => $"<color={Palette.Rich(ok ? Palette.Money : Palette.Warning)}>{(ok ? "■" : "□")} {t}</color>";
             Text(up, done
                 ? "<b>Renovierte Garage</b>\nNeues LED-Licht, frisch gestrichene Wände und eine zweite Werkbank. Nächste Stufe: kleines Büro (Phase 3)."
-                : "<b>Garage renovieren</b>\nNeues LED-Licht statt der flackernden Glühbirne, frische Wände und eine zweite Werkbank.\n" +
+                : $"<b>Garage renovieren</b>\nNeues LED-Licht statt der flackernden Glühbirne, frische Wände und eine zweite Werkbank. Danach kostet die Miete {Money.Format(Balance.RenovatedRentCents)}.\n" +
                   $"{req(c.moneyCents >= Balance.GarageUpgradeCostCents, Money.Format(Balance.GarageUpgradeCostCents))}   " +
                   $"{req(c.level >= Balance.GarageUpgradeMinLevel, "Firmenlevel " + Balance.GarageUpgradeMinLevel)}   " +
                   $"{req(c.reputation >= Balance.GarageUpgradeMinReputation, "Ruf " + Balance.GarageUpgradeMinReputation)}   " +
@@ -301,7 +368,9 @@ namespace NexusIT.Game
             upBtn.interactable = !done;
 
             Section("Statistik");
-            Note($"Firmenlevel {c.level} · {c.xp} XP · Ruf {c.reputation}/100 · Aufträge erledigt: {s.stats.jobsDelivered} · verpasst: {s.stats.jobsFailed} · Teile getauscht: {s.stats.partsSwapped}");
+            string avg = s.stats.ratingCount > 0 ? $"{s.stats.ratingSum / (float)s.stats.ratingCount:0.0}/5 aus {s.stats.ratingCount} Bewertungen" : "noch keine Bewertungen";
+            Note($"Firmenlevel {c.level} · {c.xp} XP · Ruf {c.reputation}/100 · Kundenbewertung: {avg} · Stammkunden: {s.regulars.Count}\n" +
+                 $"Aufträge erledigt: {s.stats.jobsDelivered} · verpasst: {s.stats.jobsFailed} · Teile getauscht: {s.stats.partsSwapped} · Pfändungen: {c.seizures}");
 
             Section("Kontobewegungen & Ereignisse");
             for (int i = s.log.Count - 1, n = 0; i >= 0 && n < 14; i--, n++)

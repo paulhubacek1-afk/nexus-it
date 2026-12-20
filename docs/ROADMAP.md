@@ -2,18 +2,18 @@
 
 Jede Phase endet mit einem startbaren, spielbaren Stand. Was getestet wurde, steht pro Phase im [CHANGELOG](CHANGELOG.md).
 
-## Phase 1 – Garage-Prototyp ✅ (dieser Stand)
+## Phase 1 – Garage-Prototyp ✅
 
 Begehbare Garage, Ich-Perspektive, Interaktion, Terminal, Inventar, Reparaturaufträge, Geld, Miete, Mahnwesen bis zur
 Insolvenz, XP und Level, Ruf, Garagen-Renovierung, Menüs, Speichern/Laden.
 
-## Phase 2 – Wirtschaft vertiefen
+## Phase 2 – Wirtschaft vertiefen ✅
 
-- Kredite bei der Bank (Zinsen, Laufzeit, Raten) und Dispo; Mahnwesen auch für Kreditraten.
-- Pfändung von Werkzeug/Teilen vor der Insolvenz, Insolvenzverfahren als eigener Ablauf statt sofortigem Spielende.
-- Teilemarkt mit schwankenden Preisen, Gebrauchtteile mit Restrisiko, Schrotthändler mit Tagespreisen.
-- Kundenzufriedenheit, Bewertungen, Stammkunden.
-- Balancing mit echten Spieltests (die aktuellen Werte sind nur mit einem Bot geprüft).
+Bankkredite mit Zinsen und Tagesraten, Mahnwesen für Miete und Raten, Pfändung vor der Insolvenz (Arbeitswerkzeug
+geschützt), schwankender Teilemarkt, Gebrauchtteile mit verstecktem Risiko, Kundenbewertungen und Stammkunden,
+höhere Miete nach der Renovierung.
+
+Offen für später: Dispo, Insolvenzverfahren mit Neustart statt Spielende, Teile-Restlaufzeiten, echte Spieltests fürs Balancing.
 
 ## Phase 3 – Gebäude und Ausbau
 
@@ -55,9 +55,8 @@ Insolvenz, XP und Level, Ruf, Garagen-Renovierung, Menüs, Speichern/Laden.
 - Lobby und Relay sind Unity-Dienste mit Kontingenten; der Einzelspieler bleibt davon unabhängig und offline.
 - Cheat-Schutz serverseitig über Befehlsprüfung, ohne invasive Überwachung der Spieler-PCs.
 
-## Bekannte offene Punkte aus Phase 1
+## Bekannte offene Punkte
 
-- Balancing: Ein Bot, der jeden Auftrag perfekt löst, hat nach 13 Spieltagen Level 9 und rund 12.000 €. Ein Mensch ist langsamer,
-  aber das Spätspiel ist vermutlich zu großzügig. Mit echten Spieltests nachjustieren.
+- Balancing: Nach Phase 2 hat ein perfekter Bot nach 13 Spieltagen rund 4.000–6.000 €. Mit echten Spieltests nachjustieren.
 - Grafik ist Platzhalter-Geometrie (Boxen) mit Licht und Nachbearbeitung; echte Modelle kommen später.
 - Sounds sind synthetisch erzeugt.

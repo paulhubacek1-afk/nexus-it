@@ -102,7 +102,7 @@ namespace NexusIT.Game
                     else
                     {
                         var c = coolers[0];
-                        o.Add(InteractOption.Make(InteractKey.Secondary, "Kühler aufsetzen: " + root.Content.ItemName(c.defId) + (c.defective ? " (defekt!)" : ""), () =>
+                        o.Add(InteractOption.Make(InteractKey.Secondary, "Kühler aufsetzen: " + root.Content.ItemName(c.defId) + (c.KnownDefective ? " (defekt!)" : c.used ? " (gebraucht)" : ""), () =>
                         {
                             var r = root.Execute(Command.InstallPart(_pc.ComputerId, PartType.Cooler, c.uid));
                             if (r.ok) Sfx.PlayAt(SfxId.Clunk, transform.position);
@@ -123,7 +123,7 @@ namespace NexusIT.Game
             var itemDef = root.Content.Part(item.defId);
             var pcModel = root.Content.Model(pcState.modelId);
             bool wrongGen = (_type == PartType.Cpu || _type == PartType.Ram) && pcModel != null && itemDef != null && itemDef.tier != pcModel.boardTier;
-            string label = "Einbauen: " + root.Content.ItemName(item.defId) + (item.defective ? " (defekt!)" : "") +
+            string label = "Einbauen: " + root.Content.ItemName(item.defId) + (item.KnownDefective ? " (defekt!)" : item.used ? " (gebraucht)" : "") +
                            (wrongGen ? $" <color={Palette.Rich(Palette.Warning)}>(falsche Generation)</color>" : "");
             o.Add(InteractOption.Make(InteractKey.Primary, label, () =>
             {
@@ -153,7 +153,7 @@ namespace NexusIT.Game
         static int Score(Simulation sim, ComputerModel model, InventoryItem i, PartType type)
         {
             var def = sim.Content.Part(i.defId);
-            int s = i.defective ? 0 : 100;
+            int s = i.KnownDefective ? 0 : i.used ? 80 : 100;
             bool genLocked = type == PartType.Cpu || type == PartType.Ram;
             if (!genLocked || model == null || def.tier == model.boardTier) s += 50;
             return s + def.tier;

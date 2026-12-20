@@ -29,7 +29,7 @@ namespace NexusIT.Tests
             foreach (var slot in pc.parts.Where(p => p.defective).Select(p => p.slot).ToList())
             {
                 string partId = model.partIds[(int)slot];
-                sim.State.company.moneyCents += sim.Content.Part(partId).priceCents; // test budget
+                sim.State.company.moneyCents += sim.MarketPrice(sim.Content.Part(partId)); // test budget
                 Assert.IsTrue(sim.Execute(Command.Buy(partId)).ok);
                 InventoryItem cooler = null;
                 if (slot == PartType.Cpu)

@@ -19,6 +19,24 @@ namespace NexusIT.Core
         {
             State = state ?? throw new ArgumentNullException(nameof(state));
             Content = content ?? throw new ArgumentNullException(nameof(content));
+            Normalize(State);
+        }
+
+        /// <summary>Fills fields that older saves (version 1) do not have.</summary>
+        static void Normalize(GameState s)
+        {
+            int types = Enum.GetValues(typeof(PartType)).Length;
+            if (s.marketPercent == null) s.marketPercent = new List<int>();
+            if (s.marketYesterday == null) s.marketYesterday = new List<int>();
+            if (s.regulars == null) s.regulars = new List<string>();
+            while (s.marketPercent.Count < types) s.marketPercent.Add(100);
+            while (s.marketYesterday.Count < types) s.marketYesterday.Add(100);
+            foreach (var j in s.jobs)
+            {
+                if (j.faultyParts == null) j.faultyParts = new List<PartType>();
+                if (j.fixedParts == null) j.fixedParts = new List<PartType>();
+            }
+            s.saveVersion = 2;
         }
 
         // ------------------------------------------------------------------ new game
@@ -102,7 +120,10 @@ namespace NexusIT.Core
                 }
             }
 
+            bool morning = s.minute % (24 * 60) == Balance.DayStartHour * 60;
+            if (morning) UpdateMarket();
             if (s.minute >= s.company.nextRentMinute) DueRent();
+            if (morning && !s.company.bankrupt) DueLoanRate();
         }
 
         // ------------------------------------------------------------------ commands
@@ -126,6 +147,9 @@ namespace NexusIT.Core
                 case CommandType.SellScrap: return SellScrap();
                 case CommandType.PayDebt: return PayDebt();
                 case CommandType.UpgradeGarage: return UpgradeGarage();
+                case CommandType.BuyUsed: return BuyUsed(cmd.defId);
+                case CommandType.TakeLoan: return TakeLoan(cmd.target);
+                case CommandType.RepayLoan: return RepayLoan();
                 default: return CommandResult.Fail("Unbekannter Befehl.");
             }
         }
@@ -153,7 +177,7 @@ namespace NexusIT.Core
             var tool = part == null ? Content.Tool(defId) : null;
             if (part == null && tool == null) return CommandResult.Fail("Unbekannter Artikel.");
             if (tool != null && HasTool(tool.kind)) return CommandResult.Fail($"{tool.name} ist bereits vorhanden.");
-            long price = part != null ? part.priceCents : tool.priceCents;
+            long price = part != null ? MarketPrice(part) : tool.priceCents;
             if (State.company.moneyCents < price) return CommandResult.Fail("Nicht genug Geld auf dem Konto.");
 
             Spend(price, $"Einkauf: {(part != null ? part.name : tool.name)}");
@@ -362,7 +386,7 @@ namespace NexusIT.Core
             for (int i = State.inventory.Count - 1; i >= 0; i--)
             {
                 var item = State.inventory[i];
-                if (item.kind != ItemKind.Part || !item.defective) continue;
+                if (item.kind != ItemKind.Part || !item.KnownDefective) continue;
                 var def = Content.Part(item.defId);
                 total += def != null ? def.scrapCents : 100;
                 count++;
@@ -382,7 +406,7 @@ namespace NexusIT.Core
             long debt = c.debtCents;
             c.debtCents = 0;
             c.dunningStage = 0;
-            Spend(debt, "Offene Miete und Gebühren beglichen");
+            Spend(debt, "Offene Forderungen und Gebühren beglichen");
             Emit(SimEventType.RentPaid, 0, debt, "Alle Schulden beglichen. Der Vermieter ist wieder freundlich.", Tone.Good);
             return CommandResult.Ok();
         }
@@ -398,8 +422,9 @@ namespace NexusIT.Core
 
             Spend(Balance.GarageUpgradeCostCents, "Garage renoviert");
             c.garageLevel = 2;
+            c.rentCents = Balance.RenovatedRentCents;
             Emit(SimEventType.GarageUpgraded, 0, c.garageLevel,
-                "Garage renoviert! Neues Licht, frische Wände und eine zweite Werkbank.", Tone.Good);
+                $"Garage renoviert! Neues Licht, frische Wände und eine zweite Werkbank. Die Miete steigt auf {Money.Format(Balance.RenovatedRentCents)}.", Tone.Good);
             return CommandResult.Ok();
         }
 
@@ -455,21 +480,29 @@ namespace NexusIT.Core
         void Deliver(JobState job, ComputerState pc)
         {
             var c = State.company;
-            long late = job.deadlineMinute - job.acceptedAtMinute;
+            long allowed = Math.Max(1, job.deadlineMinute - job.acceptedAtMinute);
             long used = State.minute - job.acceptedAtMinute;
-            bool fast = used <= late / 2;
+            bool fast = used * 2 <= allowed;
             long pay = job.budgetCents + (fast ? job.budgetCents / 10 : 0);
+            // Rating: fast = 5 stars, comfortably on time = 4, scraped in at the end = 3.
+            int stars = fast ? 5 : used * 100 <= allowed * 85 ? 4 : 3;
+            job.rating = stars;
+            State.stats.ratingSum += stars;
+            State.stats.ratingCount++;
+            bool newRegular = stars >= 4 && !State.regulars.Contains(job.customer) && State.regulars.Count < Balance.MaxRegularCustomers;
+            if (newRegular) State.regulars.Add(job.customer);
 
             job.status = JobStatus.Delivered;
             job.paidCents = pay;
             State.stats.jobsDelivered++;
             Earn(pay, $"Auftrag {job.customer}");
-            AddReputation(Balance.ReputationOnTimeDelivery + (fast ? Balance.ReputationFastBonus : 0));
+            AddReputation(Balance.ReputationForRating(stars));
             GainXp(job.xpReward);
             RemoveComputer(pc);
             State.jobs.Remove(job);
             Emit(SimEventType.JobFinished, job.id, pay,
-                $"{job.customer} holt das Gerät ab und zahlt {Money.Format(pay)}{(fast ? " (inkl. Expressbonus)" : "")}.", Tone.Good);
+                $"{job.customer} holt das Gerät ab und zahlt {Money.Format(pay)}{(fast ? " (inkl. Expressbonus)" : "")}. Bewertung: {stars}/5" +
+                (newRegular ? " – wird Stammkunde!" : "."), Tone.Good);
         }
 
         void FailJob(JobState job)
@@ -504,14 +537,50 @@ namespace NexusIT.Core
                 return;
             }
 
-            c.debtCents += c.rentCents;
+            MissedPayment(c.rentCents, "Die Miete");
+        }
+
+        void DueLoanRate()
+        {
+            var c = State.company;
+            if (c.loanBalanceCents <= 0) return;
+            long rate = Math.Min(c.loanInstallmentCents, c.loanBalanceCents);
+            c.loanBalanceCents -= rate;
+            if (c.moneyCents >= rate)
+            {
+                Spend(rate, "Kreditrate");
+                Emit(SimEventType.LoanChanged, 0, rate, c.loanBalanceCents == 0
+                    ? "Letzte Kreditrate bezahlt – der Kredit ist getilgt."
+                    : $"Kreditrate abgebucht: {Money.Format(rate)}. Restschuld bei der Bank: {Money.Format(c.loanBalanceCents)}.",
+                    c.loanBalanceCents == 0 ? Tone.Good : Tone.Neutral);
+                return;
+            }
+            Emit(SimEventType.LoanChanged, 0, rate, null, Tone.Neutral);
+            MissedPayment(rate, "Die Kreditrate");
+        }
+
+        /// <summary>
+        /// A payment bounced: the amount becomes debt and the dunning stage rises (once per morning at most):
+        /// reminder, dunning letter, debt collection, then seizure – and insolvency only if seizure cannot cover it.
+        /// </summary>
+        void MissedPayment(long amount, string what)
+        {
+            var c = State.company;
+            c.debtCents += amount;
+            if (c.dunningStage > 0 && c.lastDunningDay == State.Day)
+            {
+                Emit(SimEventType.RentMissed, 0, c.debtCents,
+                    $"{what} ({Money.Format(amount)}) ist ebenfalls geplatzt. Offen: {Money.Format(c.debtCents)}.", Tone.Bad);
+                return;
+            }
+            c.lastDunningDay = State.Day;
             c.dunningStage++;
             switch (c.dunningStage)
             {
                 case 1:
                     c.debtCents += Balance.ReminderFeeCents;
                     Emit(SimEventType.RentMissed, 0, c.debtCents,
-                        $"Zahlungserinnerung: Die Miete konnte nicht abgebucht werden. Offen: {Money.Format(c.debtCents)}.", Tone.Warning);
+                        $"Zahlungserinnerung: {what} konnte nicht abgebucht werden. Offen: {Money.Format(c.debtCents)}.", Tone.Warning);
                     break;
                 case 2:
                     c.debtCents += Balance.DunningFeeCents;
@@ -521,14 +590,160 @@ namespace NexusIT.Core
                 case 3:
                     c.debtCents += Balance.CollectionFeeCents;
                     Emit(SimEventType.RentMissed, 0, c.debtCents,
-                        $"INKASSO eingeschaltet (+{Money.Format(Balance.CollectionFeeCents)}). Nächste Stufe: Insolvenz! Offen: {Money.Format(c.debtCents)}.", Tone.Bad);
+                        $"INKASSO eingeschaltet (+{Money.Format(Balance.CollectionFeeCents)}). Nächste Stufe: Pfändung! Offen: {Money.Format(c.debtCents)}.", Tone.Bad);
                     break;
                 default:
+                    if (Seize()) break;
                     c.bankrupt = true;
                     Emit(SimEventType.Bankrupt, 0, c.debtCents,
-                        "Insolvenz: Der Vermieter kündigt, die Garage wird geräumt.", Tone.Bad);
+                        "Insolvenz: Auch die Pfändung deckt die Schulden nicht. Der Vermieter kündigt, die Garage wird geräumt.", Tone.Bad);
                     break;
             }
+        }
+
+        /// <summary>
+        /// The bailiff takes the account balance and sellable goods (at half value) until the debt is covered.
+        /// Screwdriver, diagnosis stick and install USB are work tools and protected. Returns false if it is not enough.
+        /// </summary>
+        bool Seize()
+        {
+            var c = State.company;
+            long available = c.moneyCents;
+            var goods = new List<(InventoryItem item, long value)>();
+            foreach (var i in State.inventory)
+            {
+                long v = SeizureValue(i);
+                if (v > 0) { goods.Add((i, v)); available += v; }
+            }
+            if (available < c.debtCents) return false;
+
+            long debt = c.debtCents;
+            long fromAccount = Math.Min(c.moneyCents, debt);
+            if (fromAccount > 0) Spend(fromAccount, "Kontopfändung");
+            debt -= fromAccount;
+            goods.Sort((a, b) => b.value.CompareTo(a.value));
+            int taken = 0;
+            long surplus = 0;
+            foreach (var g in goods)
+            {
+                if (debt <= 0) break;
+                State.inventory.Remove(g.item);
+                taken++;
+                if (g.value > debt) surplus = g.value - debt;
+                debt -= Math.Min(debt, g.value);
+            }
+            if (surplus > 0) Earn(surplus, "Überschuss aus der Pfändung");
+            c.debtCents = 0;
+            c.dunningStage = 0;
+            c.seizures++;
+            AddReputation(-10);
+            Emit(SimEventType.InventoryChanged, 0, 0, null, Tone.Neutral);
+            Emit(SimEventType.Seizure, 0, fromAccount, $"PFÄNDUNG: Der Gerichtsvollzieher nimmt {Money.Format(fromAccount)} vom Konto" +
+                (taken > 0 ? $" und {taken} Teil(e) aus dem Lager mit" : "") + ". Die Schulden sind gedeckt, der Ruf hat gelitten.", Tone.Bad);
+            return true;
+        }
+
+        long SeizureValue(InventoryItem i)
+        {
+            if (i.kind == ItemKind.Tool)
+            {
+                var t = Content.Tool(i.defId);
+                if (t == null || t.kind == ToolKind.Screwdriver || t.kind == ToolKind.DiagnosticStick || t.kind == ToolKind.InstallUsb) return 0;
+                return t.priceCents * Balance.SeizureValuePercent / 100;
+            }
+            var p = Content.Part(i.defId);
+            if (p == null) return 0;
+            if (i.KnownDefective) return p.scrapCents;
+            return p.priceCents * (i.used ? Balance.UsedPricePercent : 100) / 100 * Balance.SeizureValuePercent / 100;
+        }
+
+        // ------------------------------------------------------------------ bank
+
+        public bool LoanAvailable(int index, out string reason)
+        {
+            var c = State.company;
+            reason = "";
+            if (index < 0 || index >= Balance.LoanAmountsCents.Length) { reason = "Unbekanntes Kreditangebot."; return false; }
+            if (c.loanBalanceCents > 0) { reason = "Erst den laufenden Kredit tilgen."; return false; }
+            if (c.dunningStage > 0) { reason = "Mit offenen Mahnungen gibt die Bank kein Geld."; return false; }
+            if (c.level < Balance.LoanMinLevel[index]) { reason = $"Benötigt Firmenlevel {Balance.LoanMinLevel[index]}."; return false; }
+            if (c.reputation < Balance.LoanMinReputation[index]) { reason = $"Benötigt Ruf {Balance.LoanMinReputation[index]}."; return false; }
+            return true;
+        }
+
+        public static long LoanTotal(int index) => Balance.LoanAmountsCents[index] * (100 + Balance.LoanInterestPercent) / 100;
+        public static long LoanRate(int index) => (LoanTotal(index) + Balance.LoanDays - 1) / Balance.LoanDays;
+
+        CommandResult TakeLoan(int index)
+        {
+            if (!LoanAvailable(index, out string reason)) return CommandResult.Fail(reason);
+            var c = State.company;
+            long amount = Balance.LoanAmountsCents[index];
+            c.loanBalanceCents = LoanTotal(index);
+            c.loanInstallmentCents = LoanRate(index);
+            c.loansTaken++;
+            Earn(amount, "Bankkredit ausgezahlt");
+            Emit(SimEventType.LoanChanged, 0, amount,
+                $"Kredit über {Money.Format(amount)} ausgezahlt. Zurück: {Money.Format(c.loanBalanceCents)} in {Balance.LoanDays} Tagesraten à {Money.Format(c.loanInstallmentCents)}.", Tone.Good);
+            return CommandResult.Ok();
+        }
+
+        /// <summary>Early repayment: the rest of the balance, minus half of the interest not yet due.</summary>
+        public long EarlyRepayAmount()
+        {
+            var c = State.company;
+            if (c.loanBalanceCents <= 0) return 0;
+            long total = c.loanInstallmentCents * Balance.LoanDays;
+            long interest = total - total * 100 / (100 + Balance.LoanInterestPercent);
+            long interestLeft = interest * c.loanBalanceCents / Math.Max(1, total);
+            return c.loanBalanceCents - interestLeft / 2;
+        }
+
+        CommandResult RepayLoan()
+        {
+            var c = State.company;
+            if (c.loanBalanceCents <= 0) return CommandResult.Fail("Kein laufender Kredit.");
+            long amount = EarlyRepayAmount();
+            if (c.moneyCents < amount) return CommandResult.Fail($"Für die Sondertilgung fehlen {Money.Format(amount - c.moneyCents)}.");
+            Spend(amount, "Kredit vorzeitig getilgt");
+            c.loanBalanceCents = 0;
+            Emit(SimEventType.LoanChanged, 0, amount, $"Kredit vorzeitig getilgt ({Money.Format(amount)}). Die Bank erlässt die halben Restzinsen.", Tone.Good);
+            return CommandResult.Ok();
+        }
+
+        // ------------------------------------------------------------------ market
+
+        public int MarketPercent(PartType t) => State.marketPercent.Count > (int)t ? State.marketPercent[(int)t] : 100;
+        public int MarketTrend(PartType t) => MarketPercent(t) - (State.marketYesterday.Count > (int)t ? State.marketYesterday[(int)t] : 100);
+
+        public long MarketPrice(PartDef p) => p.priceCents * MarketPercent(p.type) / 100 / 50 * 50;
+        public long UsedPrice(PartDef p) => MarketPrice(p) * Balance.UsedPricePercent / 100 / 50 * 50;
+
+        void UpdateMarket()
+        {
+            for (int t = 0; t < State.marketPercent.Count; t++)
+            {
+                State.marketYesterday[t] = State.marketPercent[t];
+                int step = NextRange(-Balance.MarketMaxDailyStep, Balance.MarketMaxDailyStep + 1);
+                // gentle pull back to list price so prices do not drift to an edge forever
+                if (State.marketPercent[t] > 110) step -= 2;
+                if (State.marketPercent[t] < 90) step += 2;
+                State.marketPercent[t] = Math.Max(Balance.MarketMinPercent, Math.Min(Balance.MarketMaxPercent, State.marketPercent[t] + step));
+            }
+            Emit(SimEventType.MarketChanged, 0, 0, null, Tone.Neutral);
+        }
+
+        CommandResult BuyUsed(string defId)
+        {
+            var part = Content.Part(defId);
+            if (part == null) return CommandResult.Fail("Gebraucht gibt es nur Hardware-Teile.");
+            long price = UsedPrice(part);
+            if (State.company.moneyCents < price) return CommandResult.Fail("Nicht genug Geld auf dem Konto.");
+            bool broken = NextRange(0, 100) < Balance.UsedDefectChancePercent;
+            Spend(price, $"Gebrauchtkauf: {part.name}");
+            var item = AddItem(defId, ItemKind.Part, broken);
+            item.used = true;
+            return CommandResult.Ok($"{part.name} (gebraucht) gekauft. Zustand unbekannt – erst im PC zeigt sich, ob es geht.");
         }
 
         // ------------------------------------------------------------------ jobs
@@ -551,14 +766,20 @@ namespace NexusIT.Core
             int difficulty = forceEasy ? 1 : Math.Min(3, 1 + NextRange(0, Math.Min(3, c.level + 1)));
             var faults = RollFaults(model, difficulty);
 
-            float repBonus = 1f + c.reputation / 200f;
+            bool regular = State.regulars.Count > 0 && NextRange(0, 100) < Balance.RegularCustomerChancePercent;
+            float repBonus = 1f + c.reputation / 400f;
+            if (regular) repBonus += Balance.RegularBudgetBonusPercent / 100f;
             long budget = (long)((40_00 + FaultValue(model, faults) * 1.6f + difficulty * 25_00) * repBonus);
             budget = budget / 500 * 500; // round to 5 euro
+            string customer = regular
+                ? State.regulars[NextRange(0, State.regulars.Count)]
+                : Content.customerNames[NextRange(0, Content.customerNames.Count)];
 
             var job = new JobState
             {
                 id = State.nextId++,
-                customer = Content.customerNames[NextRange(0, Content.customerNames.Count)],
+                customer = customer,
+                regular = regular,
                 modelId = model.id,
                 symptom = Describe(model, faults),
                 difficulty = difficulty,
@@ -574,7 +795,7 @@ namespace NexusIT.Core
                 else job.faultyParts.Add(f.part);
             }
             State.jobs.Add(job);
-            Emit(SimEventType.JobOffered, job.id, budget, $"Neue Anfrage von {job.customer}: {model.name}.", Tone.Neutral);
+            Emit(SimEventType.JobOffered, job.id, budget, $"Neue Anfrage von {(regular ? "Stammkunde " : "")}{job.customer}: {model.name}.", Tone.Neutral);
         }
 
         struct Fault

@@ -15,7 +15,7 @@ MonoBehaviour:
   content:
     parts:
     - id: psu_300
-      name: Netzteil 300 W (gebraucht)
+      name: Netzteil 300 W Basic
       type: 0
       tier: 1
       priceCents: 2500

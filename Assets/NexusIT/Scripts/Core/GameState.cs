@@ -15,6 +15,10 @@ namespace NexusIT.Core
         public string defId;
         public ItemKind kind;
         public bool defective;
+        public bool used;           // bought used: its condition is unknown until it is tested in a PC
+
+        /// <summary>Defects the player knows about (a used part's hidden defect only shows in a PC).</summary>
+        public bool KnownDefective => defective && !used;
     }
 
     [Serializable]
@@ -75,6 +79,8 @@ namespace NexusIT.Core
         // The faults are fixed when the job is offered, so the customer's description matches the machine that arrives.
         public List<PartType> faultyParts = new List<PartType>();
         public List<PartType> fixedParts = new List<PartType>();   // faults already rewarded with XP
+        public bool regular;            // a regular customer: pays a bit more, expects good work
+        public int rating;              // 1..5 stars after delivery
         public OsState faultOs = OsState.Ok;
     }
 
@@ -92,7 +98,13 @@ namespace NexusIT.Core
         public long nextRentMinute;
         public long debtCents;
         public int dunningStage;        // 0 ok, 1 Zahlungserinnerung, 2 Mahnung, 3 Inkasso, 4 Insolvenz
+        public long lastDunningDay;     // missed rent and loan rate on the same morning escalate only once
         public bool bankrupt;
+
+        public long loanBalanceCents;   // still owed to the bank, interest included
+        public long loanInstallmentCents;
+        public int loansTaken;
+        public int seizures;
     }
 
     [Serializable]
@@ -103,6 +115,8 @@ namespace NexusIT.Core
         public long earnedCents;
         public long spentCents;
         public int partsSwapped;
+        public int ratingSum;
+        public int ratingCount;
     }
 
     [Serializable]
@@ -115,7 +129,7 @@ namespace NexusIT.Core
     [Serializable]
     public class GameState
     {
-        public int saveVersion = 1;
+        public int saveVersion = 2;
         public int seed;
         public uint rng;
         public long minute;             // game time in minutes since day 1, 00:00
@@ -129,6 +143,9 @@ namespace NexusIT.Core
         public List<JobState> jobs = new List<JobState>();
         public List<LogEntry> log = new List<LogEntry>();
         public GameStats stats = new GameStats();
+        public List<int> marketPercent = new List<int>();        // price level per PartType, 100 = list price
+        public List<int> marketYesterday = new List<int>();
+        public List<string> regulars = new List<string>();
 
         public int Day => (int)(minute / (24 * 60)) + 1;
         public int HourOfDay => (int)(minute / 60 % 24);

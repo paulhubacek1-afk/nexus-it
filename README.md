@@ -7,7 +7,7 @@ Du nimmst Reparaturaufträge an, findest den Fehler, tauschst Teile, lieferst au
 
 ![Werkbank nach bestandenem Funktionstest](docs/img/werkbank.png)
 
-## Stand: Phase 1 – spielbarer Prototyp
+## Stand: Phase 2 – Garage mit Wirtschaft
 
 Was jetzt im Spiel steckt:
 
@@ -18,9 +18,13 @@ Was jetzt im Spiel steckt:
   schraubst die Seitenwand ab, baust defekte Teile aus und passende ein (CPU und RAM müssen zur Mainboard-Generation passen,
   der Kühler muss vor der CPU runter), installierst das Betriebssystem neu oder entfernst Viren, drückst den Netzschalter und
   stellst das reparierte Gerät ins Abholregal. Der Kunde zahlt, schnelle Arbeit gibt einen Expressbonus.
+- **Bank**: Kredite mit Zinsen und Tagesraten, vorzeitige Tilgung.
+- **Teilemarkt** mit täglich schwankenden Preisen; **Gebrauchtteile** sind billiger, aber jedes fünfte ist kaputt.
+- **Kundenbewertungen** und **Stammkunden**, die öfter anrufen und besser zahlen.
 - **Inventar** (`Tab`): Werkzeug und Teile; defekte Altteile verkaufst du an der Schrottkiste.
 - **Geld, Miete und Mahnwesen**: Alle 2 Tage werden 300 € Miete fällig. Wer nicht zahlen kann, bekommt
-  Zahlungserinnerung → Mahnung (+30 €) → Inkasso (+90 €) → Insolvenz (Spielende). Schulden kann man am Terminal begleichen.
+  Zahlungserinnerung → Mahnung (+30 €) → Inkasso (+90 €) → Pfändung (Arbeitswerkzeug bleibt geschützt) → Insolvenz,
+  wenn auch die Pfändung nicht reicht. Gilt für Miete und Kreditraten. Schulden kann man am Terminal begleichen.
 - **Sichtbarer Fortschritt**: XP und Firmenlevel, Ruf (bessere Kunden, mehr Anfragen) und als erstes Ziel die
   **Garagen-Renovierung** (1.200 €, Level 2, Ruf 30): helleres Licht, gestrichene Wände, zweite Werkbank, Firmenlogo.
 - **Hauptmenü, Pause, Einstellungen** (Lautstärke, Maus-Empfindlichkeit), **Speichern/Laden** in 3 Slots plus Autosave.
@@ -58,7 +62,7 @@ Was jetzt im Spiel steckt:
 
 ## Tests
 
-- 15 EditMode-Tests für die Spiellogik (`Assets/NexusIT/Tests/EditMode`):
+- 26 EditMode-Tests für die Spiellogik (`Assets/NexusIT/Tests/EditMode`):
 
   ```bash
   unity test . --mode EditMode
@@ -67,7 +71,9 @@ Was jetzt im Spiel steckt:
 - Play-Tests laufen mit `PlaytestProbe` (Editor-Code): Er stellt den echten Spieler vor echte Objekte und löst
   deren Interaktionen aus. So werden Fadenkreuz-Auswahl, Optionen und Aktionen geprüft, nur der Tastendruck selbst wird ersetzt.
 
-Was in Phase 1 wirklich getestet wurde und was nicht, steht in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+![Bank im Terminal](docs/img/bank.png)
+
+Was in jeder Phase wirklich getestet wurde und was nicht, steht in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ## Weiter lesen
 

@@ -203,7 +203,8 @@ namespace NexusIT.Game
                 long missing = c.rentCents - c.moneyCents;
                 bool tight = missing > 0 && rentIn <= 12 * 60;
                 _rent.text = $"Miete {Money.Format(c.rentCents)} in {FormatDuration(rentIn)}" +
-                             (tight ? $"\n<color={Palette.Rich(Palette.Warning)}>Es fehlen noch {Money.Format(missing)}!</color>" : "");
+                             (tight ? $"\n<color={Palette.Rich(Palette.Warning)}>Es fehlen noch {Money.Format(missing)}!</color>"
+                                    : c.loanBalanceCents > 0 ? $"\nKreditrate {Money.Format(System.Math.Min(c.loanInstallmentCents, c.loanBalanceCents))}/Tag" : "");
             }
 
             int lvlStart = Balance.XpForLevel(c.level), lvlNext = Balance.XpForLevel(c.level + 1);
@@ -305,6 +306,8 @@ namespace NexusIT.Game
                 case SimEventType.RentMissed:
                 case SimEventType.Notice:
                 case SimEventType.Bankrupt:
+                case SimEventType.LoanChanged:
+                case SimEventType.Seizure:
                     Toast(e.text, e.tone);
                     if (e.tone == Tone.Bad || e.tone == Tone.Warning) Sfx.Play(SfxId.Error, 0.7f);
                     else if (e.tone == Tone.Good) Sfx.Play(SfxId.Confirm, 0.7f);

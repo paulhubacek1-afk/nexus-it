@@ -70,7 +70,7 @@ namespace NexusIT.Game
             foreach (var i in sim.State.inventory)
             {
                 if (i.kind == ItemKind.Tool) { tools.Append("  ").Append(sim.Content.ItemName(i.defId)).Append('\n'); continue; }
-                string key = sim.Content.ItemName(i.defId) + (i.defective ? $"  <color={Palette.Rich(Palette.Warning)}>(defekt)</color>" : "");
+                string key = sim.Content.ItemName(i.defId) + (i.KnownDefective ? $"  <color={Palette.Rich(Palette.Warning)}>(defekt)</color>" : i.used ? $"  <color={Palette.Rich(Palette.TextDim)}>(gebraucht)</color>" : "");
                 stacks.TryGetValue(key, out int n);
                 stacks[key] = n + 1;
             }

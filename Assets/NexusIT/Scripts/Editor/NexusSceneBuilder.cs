@@ -142,11 +142,18 @@ namespace NexusIT.EditorTools
         {
             string path = DataDir + "/ContentDatabase.asset";
             var a = AssetDatabase.LoadAssetAtPath<ContentDatabaseAsset>(path);
+            // DefaultContent.cs is the source of truth: the asset is regenerated so code and data never drift apart.
             if (a == null)
             {
                 a = ScriptableObject.CreateInstance<ContentDatabaseAsset>();
                 a.content = DefaultContent.Build();
                 AssetDatabase.CreateAsset(a, path);
+            }
+            else
+            {
+                a.content = DefaultContent.Build();
+                EditorUtility.SetDirty(a);
+                AssetDatabase.SaveAssetIfDirty(a);
             }
             return a;
         }

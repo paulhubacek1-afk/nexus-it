@@ -1,5 +1,52 @@
 # Changelog
 
+## Phase 2 – Wirtschaft (2026-12-20)
+
+### Neu
+
+- **Bank** (neuer Terminal-Tab):
+  - Kredite über 500 €, 1.500 € und 4.000 €; die größeren erst ab Level 2 bzw. 3 und mit genug Ruf.
+  - 12 % Zinsen, 10 Tagesraten um 08:00, immer nur ein Kredit gleichzeitig.
+  - Vorzeitige Tilgung erlässt die halben Restzinsen.
+- **Mahnwesen** gilt jetzt für Miete und Kreditraten. Platzen beide am selben Morgen, steigt die Mahnstufe nur einmal.
+- **Pfändung statt sofortiger Insolvenz**: Der Gerichtsvollzieher nimmt das Kontoguthaben und Lagerteile zum halben Wert.
+  Schraubendreher, Diagnose-Stick und Installations-USB sind als Arbeitswerkzeug geschützt. Ein Überschuss geht zurück aufs
+  Konto, der Ruf sinkt um 10. Erst wenn das nicht reicht, folgt die Insolvenz.
+- **Teilemarkt**: Jeder Teiletyp schwankt täglich um 08:00 zwischen 75 % und 130 % des Listenpreises.
+  Der Shop zeigt Kurs und Trend.
+- **Gebrauchtteile** zu 55 % des Marktpreises. Etwa jedes fünfte ist defekt, und das zeigt sich erst im PC.
+  Unbekannte Defekte kann man nicht als Schrott verkaufen.
+- **Kundenbewertungen**: 5 Sterne für Expresslieferung, 4 für pünktlich, 3 für knapp. Die Bewertung bestimmt den Ruf.
+  Kunden mit 4 oder mehr Sternen werden **Stammkunden**: Sie melden sich öfter und zahlen 15 % mehr.
+- **Balancing**: Der Ruf hebt die Auftragsbudgets nur noch halb so stark. Die renovierte Garage kostet 450 € Miete.
+- HUD zeigt die Kreditrate; der Bereich *Firma & Finanzen* zeigt Durchschnittsbewertung, Stammkunden und Pfändungen.
+- Alte Spielstände (Version 1) werden beim Laden ergänzt.
+
+### Behoben
+
+- Der Szenen-Generator hat den Inhaltskatalog nie aktualisiert, wenn er schon existierte; jetzt ist `DefaultContent.cs` die Quelle.
+- Das Netzteil „300 W (gebraucht)“ hieß wie die neue Gebraucht-Mechanik und heißt jetzt „300 W Basic“.
+
+### Getestet
+
+- **26/26 EditMode-Tests** in Unity. Neu dazu kamen 11 Wirtschaftstests:
+  - Kredit mit Raten und Zinsen, Kreditgrenzen, Sondertilgung
+  - geplatzte Rate, doppelte Abbuchung am selben Morgen
+  - Pfändung mit Werkzeugschutz, Insolvenz trotz Pfändung
+  - Marktband und Marktpreis, versteckte Defekte bei Gebrauchtteilen
+  - Bewertung und Stammkunde, Laden alter Spielstände
+- **Play-Mode** im Editor: Kredit aufnehmen, Bank- und Shop-Tab (Screenshots), Pfändung mit Meldung im HUD,
+  keine Fehler in der Konsole.
+- Bot-Balancing über 12 Tage. Ein perfekter Bot liegt am Ende bei rund 4.000–6.000 € (vorher bis 12.000 €).
+  Bots, die ihr ganzes Geld früh in die Renovierung stecken, können pleitegehen; dagegen hilft der Kredit.
+- Windows-Build gebaut.
+
+### Nicht getestet
+
+- Wie in Phase 1: echte Eingabegeräte, Start auf Windows, Ton, Optik auf echter Grafikkarte.
+- Der Gebrauchtteil-Ablauf von Hand im Spiel (die Logik ist per Test abgedeckt).
+
+
 ## Phase 1 – Garage-Prototyp (2026-12-20)
 
 ### Neu

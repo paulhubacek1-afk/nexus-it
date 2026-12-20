@@ -13,7 +13,7 @@ namespace NexusIT.Core
             var c = new ContentDatabase();
             c.parts.AddRange(new[]
             {
-                P("psu_300", "Netzteil 300 W (gebraucht)", PartType.Psu, 1, 25, 3),
+                P("psu_300", "Netzteil 300 W Basic", PartType.Psu, 1, 25, 3),
                 P("psu_500", "Netzteil 500 W Bronze", PartType.Psu, 2, 55, 5),
                 P("cpu_t1", "CPU Core 2 Duo (Sockel 775)", PartType.Cpu, 1, 30, 4),
                 P("cpu_t2", "CPU Core i5-4570 (Sockel 1150)", PartType.Cpu, 2, 70, 8),

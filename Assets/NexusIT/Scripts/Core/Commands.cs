@@ -18,6 +18,9 @@ namespace NexusIT.Core
         SellScrap,
         PayDebt,
         UpgradeGarage,
+        BuyUsed,
+        TakeLoan,
+        RepayLoan,
     }
 
     /// <summary>
@@ -52,6 +55,9 @@ namespace NexusIT.Core
         public static Command SellScrap() => new Command { type = CommandType.SellScrap };
         public static Command PayDebt() => new Command { type = CommandType.PayDebt };
         public static Command UpgradeGarage() => new Command { type = CommandType.UpgradeGarage };
+        public static Command BuyUsed(string defId) => new Command { type = CommandType.BuyUsed, defId = defId };
+        public static Command TakeLoan(int offerIndex) => new Command { type = CommandType.TakeLoan, target = offerIndex };
+        public static Command RepayLoan() => new Command { type = CommandType.RepayLoan };
     }
 
     public readonly struct CommandResult
@@ -84,6 +90,9 @@ namespace NexusIT.Core
         RentMissed,
         Bankrupt,
         GarageUpgraded,
+        MarketChanged,
+        LoanChanged,
+        Seizure,
     }
 
     public enum Tone { Neutral, Good, Bad, Warning }

@@ -30,14 +30,37 @@ namespace NexusIT.Core
         public const int XpPartSwap = 5;
         public const int XpOsInstall = 10;
         public const int XpVirusRemoval = 10;
-        public const int ReputationOnTimeDelivery = 3;
-        public const int ReputationFastBonus = 1;
         public const int ReputationFailedJob = -8;
 
         // Garage renovation (visible expansion step 1 -> 2)
         public const long GarageUpgradeCostCents = 1_200_00;
         public const int GarageUpgradeMinLevel = 2;
         public const int GarageUpgradeMinReputation = 30;
+        public const long RenovatedRentCents = 450_00;   // the landlord wants his share of the nicer garage
+
+        // Bank loans (phase 2): one loan at a time, flat interest, paid back in daily installments at 08:00.
+        public static readonly long[] LoanAmountsCents = { 500_00, 1_500_00, 4_000_00 };
+        public static readonly int[] LoanMinLevel = { 1, 2, 3 };
+        public static readonly int[] LoanMinReputation = { 0, 25, 40 };
+        public const int LoanInterestPercent = 12;
+        public const int LoanDays = 10;
+
+        // Parts market: every morning each part type moves a few percent within a band.
+        public const int MarketMinPercent = 75;
+        public const int MarketMaxPercent = 130;
+        public const int MarketMaxDailyStep = 9;
+        public const int UsedPricePercent = 55;
+        public const int UsedDefectChancePercent = 20;
+
+        // Seizure (Pfändung) before insolvency: seized goods count at half their value. Work tools are protected.
+        public const int SeizureValuePercent = 50;
+
+        // Customers
+        public const int RegularCustomerChancePercent = 30;
+        public const int RegularBudgetBonusPercent = 15;
+        public const int MaxRegularCustomers = 8;
+
+        public static int ReputationForRating(int stars) => stars >= 5 ? 4 : stars == 4 ? 3 : 1;
 
         /// <summary>Total XP needed to reach a level (level 1 = 0 XP).</summary>
         public static int XpForLevel(int level)
