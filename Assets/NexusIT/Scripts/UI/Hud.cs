@@ -379,7 +379,7 @@ namespace NexusIT.Game
                     break;
                 case SimEventType.JobOffered:
                     Toast(e.text, Tone.Neutral);
-                    Sfx.Play(SfxId.Beep, 0.25f, 0.02f);
+                    Sfx.Play(SfxId.Notify, 0.45f, 0.02f);
                     break;
                 case SimEventType.JobAccepted:
                 case SimEventType.JobFinished:
@@ -499,6 +499,7 @@ namespace NexusIT.Game
         IEnumerator MomentRoutine(string title, string sub)
         {
             Sfx.Play(SfxId.LevelUp, 1f, 0f);
+            Music.Duck(0.3f, 3f);
             _bannerText.text = title;
             _bannerSub.text = sub ?? "";
             var c = Palette.Accent;

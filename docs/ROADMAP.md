@@ -72,4 +72,4 @@ Werkzeug-Freischaltungen, die neue Arbeitsschritte bringen (z. B. Messgeräte).
 
 - Balancing: Nach Phase 2 hat ein perfekter Bot nach 13 Spieltagen rund 4.000–6.000 €. Mit echten Spieltests nachjustieren.
 - Grafik ist Platzhalter-Geometrie (Boxen) mit Licht und Nachbearbeitung; echte Modelle kommen später.
-- Sounds sind synthetisch erzeugt.
+- Sounds und Musik sind synthetisch erzeugt (eigene Kompositionen, `Tools/audio/compose.py`). Echte Aufnahmen könnten sie später ersetzen.

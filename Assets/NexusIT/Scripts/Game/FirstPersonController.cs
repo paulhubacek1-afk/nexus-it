@@ -94,7 +94,10 @@ namespace NexusIT.Game
             // Head: pitch + bob (driven by normalized speed, blends out over ~0.3 s, idle breathing stays)
             float speedN = Mathf.Clamp01(horizontal.magnitude / sprintSpeed);
             _bobBlend = Mathf.MoveTowards(_bobBlend, speedN > 0.05f ? 1f : 0f, Time.deltaTime / 0.3f);
+            float before = _bobPhase;
             _bobPhase += Time.deltaTime * bobFrequency * Mathf.Lerp(0.8f, 1.4f, speedN) * Mathf.PI * 2f;
+            if (_bobBlend > 0.5f && Mathf.Floor(before / Mathf.PI) != Mathf.Floor(_bobPhase / Mathf.PI))
+                Sfx.PlayAt(SfxId.Step, transform.position, 0.35f + 0.25f * speedN);
             float bobY = Mathf.Sin(_bobPhase) * bobAmplitude * _bobBlend * Mathf.Max(0.5f, speedN);
             float roll = Mathf.Sin(_bobPhase * 0.5f) * 0.8f * _bobBlend;
             float breathe = Mathf.Sin(Time.time * Mathf.PI * 2f / 3.2f) * breatheAmplitude;

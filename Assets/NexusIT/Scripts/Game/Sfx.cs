@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace NexusIT.Game
 {
-    public enum SfxId { Click, Confirm, Error, Cash, LevelUp, Beep, Clunk, Screw, Door, Whoosh, Boot }
+    public enum SfxId { Click, Confirm, Error, Cash, LevelUp, Beep, Clunk, Screw, Door, Whoosh, Boot, Step, Notify, Keys }
 
     /// <summary>
     /// Synthesized placeholder audio (no asset files) plus the static gain layer
@@ -46,6 +46,9 @@ namespace NexusIT.Game
             _clips[SfxId.Door] = Thump("door", 55f, 0.6f);
             _clips[SfxId.Whoosh] = Noise("whoosh", 0.25f, 0.3f, lowpass: true);
             _clips[SfxId.Boot] = Sweep("boot", 220, 440, 0.4f);
+            _clips[SfxId.Step] = Step("step");
+            _clips[SfxId.Notify] = Notes("notify", new[] { 1318f, 1760f }, 0.07f, 0.25f);
+            _clips[SfxId.Keys] = Keys("keys");
         }
 
         void Start()
@@ -220,6 +223,36 @@ namespace NexusIT.Game
                 float env = Mathf.Exp(-local / (Rate * 0.004f));
                 d[i] = (float)(rng.NextDouble() * 2 - 1) * env * 0.4f;
             }
+            return Make(name, d);
+        }
+
+        static AudioClip Step(string name)
+        {
+            int n = (int)(Rate * 0.16f);
+            var d = new float[n];
+            var rng = new System.Random(19);
+            float lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate;
+                lp += ((float)(rng.NextDouble() * 2 - 1) - lp) * 0.08f;
+                d[i] = (lp * 2.2f + Mathf.Sin(2 * Mathf.PI * 70 * t) * 0.5f) * Mathf.Exp(-t * 38f) * 0.5f;
+            }
+            return Make(name, d);
+        }
+
+        static AudioClip Keys(string name)
+        {
+            int n = (int)(Rate * 0.5f);
+            var d = new float[n];
+            var rng = new System.Random(23);
+            int[] hits = { 0, 3300, 6100, 10400, 12900, 17600 };
+            foreach (int h in hits)
+                for (int i = 0; i < 900 && h + i < n; i++)
+                {
+                    float t = i / (float)Rate;
+                    d[h + i] += (float)(rng.NextDouble() * 2 - 1) * Mathf.Exp(-t * 700f) * 0.45f + Mathf.Sin(2 * Mathf.PI * 2400 * t) * Mathf.Exp(-t * 400f) * 0.15f;
+                }
             return Make(name, d);
         }
 

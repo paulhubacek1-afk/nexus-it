@@ -101,7 +101,8 @@ namespace NexusIT.Game
 
             // ---------------- Settings
             _settings = Screen(root, "Settings", 0.8f);
-            var setBox = Box(_settings, new Vector2(760, 400), "EINSTELLUNGEN");
+            var setBox = Box(_settings, new Vector2(760, 470), "EINSTELLUNGEN");
+            UiKit.Slider(setBox, "Musik", Music.MusicVolume, Music.SetVolume);
             UiKit.Slider(setBox, "Effekte", Sfx.SfxVolume, v => Sfx.SetVolumes(v, Sfx.AmbienceVolume));
             UiKit.Slider(setBox, "Atmosphäre", Sfx.AmbienceVolume, v => Sfx.SetVolumes(Sfx.SfxVolume, v));
             UiKit.Slider(setBox, "Mausempfindlichkeit", Mathf.InverseLerp(0.02f, 0.3f, FirstPersonController.MouseSensitivity),

@@ -1,5 +1,16 @@
 # Changelog
 
+## Soundtrack (2026-12-20)
+
+- Drei eigene Musikstücke, komplett aus Code erzeugt (`Tools/audio/compose.py`, nur numpy und ffmpeg, keine fremden Samples):
+  „Nexus Rising“ (Synthwave, Titel), „Garage Hours“ (Lo-Fi, Tag), „Server Glow“ (Ambient, Nacht ab 20 Uhr bis 7 Uhr).
+  Jedes Stück läuft nahtlos in Schleife.
+- `Music` spielt das passende Stück, blendet in 3 Sekunden über, wird im Pausenmenü leiser und bei Meilensteinen kurz abgesenkt.
+- Neuer Regler „Musik“ in den Einstellungen (wird gespeichert).
+- Neue Geräusche: Schritte beim Gehen, Tastaturtippen beim Öffnen des Computers, Benachrichtigungston für neue Aufträge.
+- Getestet im Editor: Titel → Tag → Nacht wechseln richtig; 54 Unity-Tests bestanden. Gehört habe ich die Musik nicht
+  (keine Lautsprecher in der Cloud); geprüft sind Pegel, Aufbau (Spektrogramm) und die nahtlose Schleife.
+
 ## Phase 5 – Karriere und XP-Shop (2026-12-20)
 
 ### Neu

@@ -42,6 +42,9 @@ Was jetzt im Spiel steckt:
   – Technik, Unternehmen, Netzwerk & Server –, dein Level sinkt dabei nicht. Die Meister-Stufe gibt es nur in einem Zweig.
   Mit *Hosting-Verträge* mieten Firmen deine Server für mehrere Tage und zahlen nach Verfügbarkeit. Jede Freischaltung hängt
   als Urkunde an der Garagenwand.
+- **Soundtrack**: drei eigene Musikstücke – Titelthema „Nexus Rising“, „Garage Hours“ am Tag und „Server Glow“ ab 20 Uhr –
+  mit Überblendung, eigenem Lautstärkeregler (Einstellungen → Musik) und Absenken bei besonderen Momenten.
+  Dazu Schritte, Tastaturtippen am Computer und ein Benachrichtigungston für neue Aufträge.
 - **Startsequenz und Animationen**: Studio-Logo-Video, „NEXUS OS“-Boot mit Glitch-Logo, animierter Titel,
   Röhrenmonitor-Terminal, einfliegendes HUD, Tageskarte, Garagentor, Funken und Staub, Notbeleuchtung.
 - Komplett **offline** spielbar. Keine Konten, keine kostenpflichtigen Dienste.

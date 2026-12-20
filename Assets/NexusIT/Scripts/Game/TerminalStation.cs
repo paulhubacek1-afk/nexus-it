@@ -13,6 +13,7 @@ namespace NexusIT.Game
             o.Add(InteractOption.Make(InteractKey.Primary, "Computer benutzen", () =>
             {
                 Sfx.Play(SfxId.Click);
+                Sfx.Play(SfxId.Keys, 0.5f, 0.03f);
                 if (TerminalUI.Instance != null) TerminalUI.Instance.Open();
             }));
         }

@@ -851,6 +851,7 @@ namespace NexusIT.EditorTools
             var root = sys.AddComponent<GameRoot>();
             Set(root, "contentAsset", content);
             sys.AddComponent<Sfx>();
+            sys.AddComponent<Music>();
             var world = sys.AddComponent<WorldController>();
             world.Configure(_baseLit, hold, fp, spawn);
             EditorUtility.SetDirty(world);
