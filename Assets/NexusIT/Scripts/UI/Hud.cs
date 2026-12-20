@@ -275,6 +275,7 @@ namespace NexusIT.Game
             _xpShown = Mathf.MoveTowards(_xpShown, XpFraction(c), Time.unscaledDeltaTime * 1.5f);
             _xpFill.fillAmount = _xpShown;
             _rep.text = $"Ruf  {Stars(c.reputation)}  <color={Palette.Rich(Palette.TextDim)}>{c.reputation}/100</color>";
+            if (c.level >= 2 && sim.XpAvailable > 0) _rep.text += $"   <color={Palette.Rich(Palette.Accent)}>{sim.XpAvailable} XP frei</color>";
 
             _goal.text = GoalText(sim);
 
@@ -391,7 +392,14 @@ namespace NexusIT.Game
                 case SimEventType.PowerChanged:
                 case SimEventType.ServerStatus:
                 case SimEventType.StaffChanged:
+                case SimEventType.ContractsChanged:
+                case SimEventType.PerkUnlocked:
                     if (string.IsNullOrEmpty(e.text)) break;
+                    if (e.type == SimEventType.PerkUnlocked && e.amount >= 3)
+                    {
+                        Moment("Meister-Zweig!", e.text);
+                        break;
+                    }
                     if (e.type == SimEventType.StaffChanged && e.amount > 0 && GameRoot.Instance.Sim.State.employees.Count == 1)
                     {
                         Moment("Erster Mitarbeiter!", e.text);

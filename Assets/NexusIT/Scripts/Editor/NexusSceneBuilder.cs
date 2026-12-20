@@ -73,6 +73,7 @@ namespace NexusIT.EditorTools
             BuildScrapBin(garage);
             BuildProps(garage);
             BuildLights(garage);
+            BuildCertificates(garage);
             var grid = BuildAnnex();
             Fx.CreateDust(garage, new Vector3(0f, 1.5f, 0.5f), new Vector3(5.4f, 2.6f, 6.5f), ParticleMat(false), new Color(1f, 0.92f, 0.75f, 0.45f));
 
@@ -359,6 +360,38 @@ namespace NexusIT.EditorTools
             var gd = door.gameObject.AddComponent<GarageDoor>();
             gd.outsideLight = outLight;
             Sign(garage, "KUNDENEINGANG", new Vector3(0, 2.35f, 4.0f), Quaternion.identity, 0.9f, Palette.TextDim);
+        }
+
+        /// <summary>Nine certificate frames on the left wall between desk and window, shown as career perks are unlocked.</summary>
+        static void BuildCertificates(Transform garage)
+        {
+            var root = new GameObject("Certificate Wall");
+            root.transform.SetParent(garage, false);
+            var wall = root.AddComponent<CertificateWall>();
+            int n = Perks.All.Count;
+            wall.frames = new GameObject[n];
+            wall.labels = new TextMeshPro[n];
+            wall.seals = new Renderer[n];
+            wall.masterSeal = M("SealGold", new Color(0.95f, 0.75f, 0.25f), 0.7f, new Color(0.3f, 0.2f, 0.05f));
+            var frameMat = M("FrameWood", Palette.Wood * 0.55f, 0.4f);
+            var paper = M("Paper", new Color(0.93f, 0.91f, 0.84f), 0.1f);
+            var seal = M("SealRed", new Color(0.7f, 0.12f, 0.1f), 0.5f);
+            for (int i = 0; i < n; i++)
+            {
+                int col = i / 3, row = i % 3;   // one column per branch, tier 1 at the bottom
+                var f = new GameObject($"Certificate {Perks.All[i].id}");
+                f.transform.SetParent(root.transform, false);
+                f.transform.localPosition = new Vector3(-2.975f, 1.35f + row * 0.42f, -2.35f + col * 0.44f);
+                Prim.Box(f.transform, "Frame", Vector3.zero, new Vector3(0.025f, 0.3f, 0.38f), frameMat, false);
+                Prim.Box(f.transform, "Paper", new Vector3(0.014f, 0, 0), new Vector3(0.005f, 0.26f, 0.34f), paper, false);
+                wall.seals[i] = Prim.Cylinder(f.transform, "Seal", new Vector3(0.018f, -0.085f, 0.12f), new Vector3(0.04f, 0.004f, 0.04f), seal, false).GetComponent<Renderer>();
+                wall.seals[i].transform.localRotation = Quaternion.Euler(0, 0, 90);
+                var t = WorldText(f.transform, "Text", "", new Vector3(0.018f, 0.02f, 0), Quaternion.Euler(0, -90, 0), new Vector2(0.32f, 0.22f), 0.32f, new Color(0.15f, 0.13f, 0.1f));
+                t.textWrappingMode = TextWrappingModes.Normal;
+                wall.labels[i] = t;
+                wall.frames[i] = f;
+                f.SetActive(false);
+            }
         }
 
         static void BuildWorkbench(Transform garage, Transform anchors, int index, Vector3 pos, float length, int minLevel)

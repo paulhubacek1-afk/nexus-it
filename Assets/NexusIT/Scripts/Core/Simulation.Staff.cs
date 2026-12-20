@@ -104,6 +104,8 @@ namespace NexusIT.Core
             return true;
         }
 
+        public long TrainingCost(EmployeeState e) => Balance.TrainingCost(e.skill) * (HasPerk(Perks.StaffDevelopment) ? 70 : 100) / 100;
+
         public int StaffXpForNextRank(EmployeeState e) => e.rank + 1 < Balance.RankXp.Length ? Balance.RankXp[e.rank + 1] : e.xp;
 
         // ------------------------------------------------------------------ commands
@@ -140,7 +142,7 @@ namespace NexusIT.Core
             if (e.skill >= Balance.MaxSkill) return CommandResult.Fail("Mehr lernt man in keinem Kurs.");
             if (e.status == EmployeeStatus.Training) return CommandResult.Fail("Ist schon in einer Schulung.");
             if (e.computerId != 0) return CommandResult.Fail("Erst den laufenden Auftrag fertig machen lassen.");
-            long cost = Balance.TrainingCost(e.skill);
+            long cost = TrainingCost(e);
             if (State.company.moneyCents < cost) return CommandResult.Fail($"Die Schulung kostet {Money.Format(cost)}.");
             Spend(cost, $"Schulung für {e.name}");
             e.skill++;
@@ -333,7 +335,7 @@ namespace NexusIT.Core
 
             e.status = EmployeeStatus.Working;
             e.note = "";
-            e.workDone += Pace(e);
+            e.workDone += Pace(e) * (HasPerk(Perks.StaffDevelopment) ? 1.1f : 1f);
             e.fatigue = Math.Min(100f, e.fatigue + Balance.FatiguePerWorkMinute);
             if (e.workDone < e.workTotal) return;
 

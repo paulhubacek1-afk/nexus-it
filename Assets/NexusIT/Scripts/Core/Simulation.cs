@@ -42,7 +42,10 @@ namespace NexusIT.Core
             if (s.facility.cables == null) s.facility.cables = new List<CableLink>();
             if (s.employees == null) s.employees = new List<EmployeeState>();
             if (s.applicants == null) s.applicants = new List<EmployeeState>();
-            s.saveVersion = 4;
+            if (s.company.perks == null) s.company.perks = new List<string>();
+            if (s.contracts == null) s.contracts = new List<HostingContract>();
+            if (s.contractOffers == null) s.contractOffers = new List<HostingContract>();
+            s.saveVersion = 5;
         }
 
         // ------------------------------------------------------------------ new game
@@ -105,9 +108,9 @@ namespace NexusIT.Core
             var s = State;
             if (s.minute >= s.nextOfferMinute)
             {
-                if (CountJobs(JobStatus.Offered) < Balance.MaxOpenOffers) OfferJob(false);
+                if (CountJobs(JobStatus.Offered) < MaxOpenOffers) OfferJob(false);
                 // Better reputation -> customers call more often.
-                float repFactor = 1.2f - s.company.reputation / 100f * 0.6f;
+                float repFactor = (1.2f - s.company.reputation / 100f * 0.6f) * OfferGapFactor;
                 s.nextOfferMinute = s.minute + (long)(NextRange(Balance.MinOfferGapMinutes, Balance.MaxOfferGapMinutes) * repFactor);
             }
 
@@ -128,11 +131,13 @@ namespace NexusIT.Core
 
             FacilityMinute();
             StaffMinute();
+            if (s.minute % 60 == 0) ContractsHour();
 
             bool morning = s.minute % (24 * 60) == Balance.DayStartHour * 60;
             if (morning) UpdateMarket();
             if (morning) BillEnergy();
             if (morning) StaffMorning();
+            if (morning) ContractsMorning();
             if (s.minute >= s.company.nextRentMinute) DueRent();
             if (morning && !s.company.bankrupt) DueLoanRate();
         }
@@ -173,6 +178,8 @@ namespace NexusIT.Core
                 case CommandType.FireEmployee: return Fire(cmd.target);
                 case CommandType.TrainEmployee: return Train(cmd.target);
                 case CommandType.PromoteEmployee: return Promote(cmd.target);
+                case CommandType.BuyPerk: return BuyPerk(cmd.defId);
+                case CommandType.AcceptContract: return AcceptContract(cmd.target);
                 default: return CommandResult.Fail("Unbekannter Befehl.");
             }
         }
@@ -522,8 +529,8 @@ namespace NexusIT.Core
             var c = State.company;
             long allowed = Math.Max(1, job.deadlineMinute - job.acceptedAtMinute);
             long used = State.minute - job.acceptedAtMinute;
-            bool fast = used * 2 <= allowed;
-            long pay = job.budgetCents + (fast ? job.budgetCents / 10 : 0);
+            bool fast = used * 100 <= allowed * ExpressPercentOfDeadline;
+            long pay = job.budgetCents + (fast ? job.budgetCents * ExpressBonusPercent / 100 : 0);
             // Rating: fast = 5 stars, comfortably on time = 4, scraped in at the end = 3.
             int stars = fast ? 5 : used * 100 <= allowed * 85 ? 4 : 3;
             job.rating = stars;
@@ -762,7 +769,7 @@ namespace NexusIT.Core
         public int MarketPercent(PartType t) => State.marketPercent.Count > (int)t ? State.marketPercent[(int)t] : 100;
         public int MarketTrend(PartType t) => MarketPercent(t) - (State.marketYesterday.Count > (int)t ? State.marketYesterday[(int)t] : 100);
 
-        public long MarketPrice(PartDef p) => p.priceCents * MarketPercent(p.type) / 100 / 50 * 50;
+        public long MarketPrice(PartDef p) => p.priceCents * MarketPercent(p.type) / 100 * (HasPerk(Perks.BuyingGroup) ? 85 : 100) / 100 / 50 * 50;
         public long UsedPrice(PartDef p) => MarketPrice(p) * Balance.UsedPricePercent / 100 / 50 * 50;
 
         void UpdateMarket()
@@ -785,7 +792,7 @@ namespace NexusIT.Core
             if (part == null) return CommandResult.Fail("Gebraucht gibt es nur Hardware-Teile.");
             long price = UsedPrice(part);
             if (State.company.moneyCents < price) return CommandResult.Fail("Nicht genug Geld auf dem Konto.");
-            bool broken = NextRange(0, 100) < Balance.UsedDefectChancePercent;
+            bool broken = NextRange(0, 100) < UsedDefectChance;
             Spend(price, $"Gebrauchtkauf: {part.name}");
             var item = AddItem(defId, ItemKind.Part, broken);
             item.used = true;
@@ -815,6 +822,7 @@ namespace NexusIT.Core
             bool regular = State.regulars.Count > 0 && NextRange(0, 100) < Balance.RegularCustomerChancePercent;
             float repBonus = 1f + c.reputation / 400f;
             if (regular) repBonus += Balance.RegularBudgetBonusPercent / 100f;
+            if (HasPerk(Perks.MasterWorkshop)) repBonus += 0.2f;
             long budget = (long)((40_00 + FaultValue(model, faults) * 1.6f + difficulty * 25_00) * repBonus);
             budget = budget / 500 * 500; // round to 5 euro
             string customer = regular
@@ -830,7 +838,7 @@ namespace NexusIT.Core
                 symptom = Describe(model, faults),
                 difficulty = difficulty,
                 budgetCents = budget,
-                xpReward = 30 + 20 * difficulty,
+                xpReward = (30 + 20 * difficulty) * (HasPerk(Perks.MasterWorkshop) ? 125 : 100) / 100,
                 status = JobStatus.Offered,
                 offeredUntilMinute = State.minute + Balance.OfferLifetimeMinutes,
                 computerId = 0,

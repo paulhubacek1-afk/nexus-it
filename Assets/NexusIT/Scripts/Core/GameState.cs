@@ -105,6 +105,9 @@ namespace NexusIT.Core
         public long loanInstallmentCents;
         public int loansTaken;
         public int seizures;
+
+        public int xpSpent;             // XP spent in the career shop; the level counts all XP ever earned
+        public List<string> perks = new List<string>();
     }
 
     /// <summary>A piece of furniture the player placed on the annex grid (phase 3).</summary>
@@ -180,6 +183,21 @@ namespace NexusIT.Core
         public long hiredMinute;
     }
 
+    /// <summary>A company renting server capacity for a few days (phase 5). Paid each morning by availability.</summary>
+    [Serializable]
+    public class HostingContract
+    {
+        public int id;
+        public string customer;
+        public int servers;
+        public long payPerDayCents;
+        public int days, daysLeft;
+        public long startedMinute;
+        public int hoursUp, hoursDown;          // since the last morning
+        public int uptimeHoursTotal, hoursTotal;
+        public bool down;
+    }
+
     [Serializable]
     public class GameStats
     {
@@ -202,7 +220,7 @@ namespace NexusIT.Core
     [Serializable]
     public class GameState
     {
-        public int saveVersion = 4;
+        public int saveVersion = 5;
         public int seed;
         public uint rng;
         public long minute;             // game time in minutes since day 1, 00:00
@@ -223,6 +241,8 @@ namespace NexusIT.Core
         public List<EmployeeState> employees = new List<EmployeeState>();
         public List<EmployeeState> applicants = new List<EmployeeState>();
         public long applicantsDay;
+        public List<HostingContract> contracts = new List<HostingContract>();
+        public List<HostingContract> contractOffers = new List<HostingContract>();
 
         public int Day => (int)(minute / (24 * 60)) + 1;
         public int HourOfDay => (int)(minute / 60 % 24);

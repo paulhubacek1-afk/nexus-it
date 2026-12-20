@@ -83,8 +83,7 @@ namespace NexusIT.Core
                 int w = 0;
                 foreach (var d in F.devices)
                 {
-                    var def = Content.Device(d.defId);
-                    if (def != null) w += def.watts;
+                    w += DeviceWatts(Content.Device(d.defId));
                 }
                 return w;
             }
@@ -365,6 +364,7 @@ namespace NexusIT.Core
                 if (def != null && d.onlineMinutes > 0) total += def.incomeCentsPerHour * Math.Min(60, d.onlineMinutes) / 60;
                 d.onlineMinutes = 0;
             }
+            if (total > 0 && HasPerk(Perks.DataCenterKnowHow)) total += total / 4;
             if (total > 0 && HasAdmin) total += total * Balance.AdminHostingBonusPercent / 100;
             if (total <= 0) return;
             F.hostingEarnedCents += total;

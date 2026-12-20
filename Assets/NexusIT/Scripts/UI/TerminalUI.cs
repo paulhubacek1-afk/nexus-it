@@ -16,7 +16,7 @@ namespace NexusIT.Game
     {
         public static TerminalUI Instance { get; private set; }
 
-        enum Tab { Jobs, Shop, Build, Staff, Bank, Company }
+        enum Tab { Jobs, Shop, Build, Staff, Career, Bank, Company }
 
         Canvas _canvas;
         RectTransform _content;
@@ -71,15 +71,16 @@ namespace NexusIT.Game
             var tabs = UiKit.Rect(win.transform, "Tabs");
             tabs.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(32, -70), new Vector2(-64, 56));
             UiKit.HList(tabs, 12);
-            _tabButtons[Tab.Jobs] = UiKit.Button(tabs, "Aufträge", () => Show(Tab.Jobs), 160);
-            _tabButtons[Tab.Shop] = UiKit.Button(tabs, "Teilehandel", () => Show(Tab.Shop), 170);
-            _tabButtons[Tab.Build] = UiKit.Button(tabs, "Ausbau & Server", () => Show(Tab.Build), 230);
-            _tabButtons[Tab.Staff] = UiKit.Button(tabs, "Personal", () => Show(Tab.Staff), 150);
-            _tabButtons[Tab.Bank] = UiKit.Button(tabs, "Bank", () => Show(Tab.Bank), 105);
-            _tabButtons[Tab.Company] = UiKit.Button(tabs, "Finanzen", () => Show(Tab.Company), 150);
+            _tabButtons[Tab.Jobs] = UiKit.Button(tabs, "Aufträge", () => Show(Tab.Jobs), 150);
+            _tabButtons[Tab.Shop] = UiKit.Button(tabs, "Teilehandel", () => Show(Tab.Shop), 165);
+            _tabButtons[Tab.Build] = UiKit.Button(tabs, "Ausbau", () => Show(Tab.Build), 120);
+            _tabButtons[Tab.Staff] = UiKit.Button(tabs, "Personal", () => Show(Tab.Staff), 140);
+            _tabButtons[Tab.Career] = UiKit.Button(tabs, "Karriere", () => Show(Tab.Career), 140);
+            _tabButtons[Tab.Bank] = UiKit.Button(tabs, "Bank", () => Show(Tab.Bank), 100);
+            _tabButtons[Tab.Company] = UiKit.Button(tabs, "Finanzen", () => Show(Tab.Company), 140);
             var spacer = UiKit.Rect(tabs, "Spacer");
             UiKit.Size(spacer, -1, 10, 1);
-            UiKit.Button(tabs, "Schließen [ESC]", Close, 235);
+            UiKit.Button(tabs, "Schließen [ESC]", Close, 230);
 
             var scrollHost = UiKit.Rect(win.transform, "Body");
             scrollHost.Anchor(new Vector2(0, 0), new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(-64, -190));
@@ -207,6 +208,7 @@ namespace NexusIT.Game
                 case Tab.Shop: BuildShop(sim); break;
                 case Tab.Build: BuildExpansion(sim); break;
                 case Tab.Staff: BuildStaff(sim); break;
+                case Tab.Career: BuildCareer(sim); break;
                 case Tab.Bank: BuildBank(sim); break;
                 case Tab.Company: BuildCompany(sim); break;
             }
@@ -268,6 +270,7 @@ namespace NexusIT.Game
             }
             if (offers == 0) Note("Gerade keine Anfragen. Neue Kunden melden sich laufend – ein besserer Ruf bringt mehr Anfragen.");
 
+            BuildContracts(sim);
             Section("Laufende Aufträge");
             int running = 0;
             foreach (var j in s.jobs)
@@ -415,7 +418,7 @@ namespace NexusIT.Game
                 var row = Row(80);
                 string income = d.kind == DeviceKind.Server ? $" · {Money.Format(d.incomeCentsPerHour)}/h" : $" · {d.ports} Ports";
                 string lvl = c.level < d.minLevel ? $" · <color={Palette.Rich(Palette.Warning)}>ab Level {d.minLevel}</color>" : "";
-                Text(row, $"<b>{d.name}</b>  <size=16><color={Palette.Rich(Palette.TextDim)}>{d.watts} W{income}{lvl}{(stock > 0 ? $" · im Lager: {stock}" : "")}</color></size>\n<size=17><color={Palette.Rich(Palette.TextDim)}>{d.description}</color></size>", 20, Palette.Text, -1, 1);
+                Text(row, $"<b>{d.name}</b>  <size=16><color={Palette.Rich(Palette.TextDim)}>{sim.DeviceWatts(d)} W{income}{lvl}{(stock > 0 ? $" · im Lager: {stock}" : "")}</color></size>\n<size=17><color={Palette.Rich(Palette.TextDim)}>{d.description}</color></size>", 20, Palette.Text, -1, 1);
                 Text(row, Money.Format(d.priceCents), 20, Palette.Money, 130);
                 string id = d.id;
                 var b = UiKit.Button(row, "Kaufen", () => Buy(id, Tab.Build), 200, 48, accent: true);
@@ -495,8 +498,8 @@ namespace NexusIT.Game
                 UiKit.Size(buttons, 230, -1);
                 int id = e.id;
                 bool canTrain = e.skill < Balance.MaxSkill && e.status != EmployeeStatus.Training && e.computerId == 0;
-                var t = UiKit.Button(buttons, e.skill < Balance.MaxSkill ? $"Schulung {Money.Format(Balance.TrainingCost(e.skill))}" : "Ausgelernt",
-                    () => StaffAction(Command.Train(id)), 230, 36, accent: canTrain && s.company.moneyCents >= Balance.TrainingCost(e.skill));
+                var t = UiKit.Button(buttons, e.skill < Balance.MaxSkill ? $"Schulung {Money.Format(sim.TrainingCost(e))}" : "Ausgelernt",
+                    () => StaffAction(Command.Train(id)), 230, 36, accent: canTrain && s.company.moneyCents >= sim.TrainingCost(e));
                 t.interactable = canTrain;
                 bool canPromote = sim.CanPromote(e, out _);
                 var p = UiKit.Button(buttons, e.rank + 1 < Balance.Ranks.Length ? $"Befördern: {Balance.Ranks[e.rank + 1]}" : "Höchste Stufe",
@@ -525,6 +528,77 @@ namespace NexusIT.Game
                 var b = UiKit.Button(row, "Einstellen", () => StaffAction(Command.Hire(id)), 190, 56, accent: ok);
                 b.interactable = ok;
             }
+        }
+
+        void BuildCareer(Simulation sim)
+        {
+            var c = sim.State.company;
+            Section("Karriere & XP-Shop");
+            Note($"<b><color={Palette.Rich(Palette.Accent)}>{sim.XpAvailable} XP frei</color></b> von {c.xp} verdienten XP. Freischaltungen sind dauerhaft und " +
+                 "senken dein Level nicht. Die dritte Stufe ist ein Meister-Zweig – den gibt es nur in einem Zweig: Das ist deine Spezialisierung.");
+            foreach (PerkBranch branch in System.Enum.GetValues(typeof(PerkBranch)))
+            {
+                Section(Perks.BranchName(branch));
+                foreach (var p in Perks.All)
+                {
+                    if (p.branch != branch) continue;
+                    bool owned = sim.HasPerk(p.id);
+                    bool ok = sim.CanBuyPerk(p, out string reason);
+                    var row = Row(96);
+                    string tier = p.tier == 3 ? "MEISTER" : $"STUFE {p.tier}";
+                    Text(row, $"<b>{p.name}</b>\n<size=15><color={Palette.Rich(p.tier == 3 ? Palette.Warning : Palette.Accent)}>{tier}</color></size>",
+                        20, owned ? Palette.Money : Palette.Text, 250);
+                    Text(row, $"{p.effect}\n<size=16><color={Palette.Rich(owned ? Palette.Money : ok ? Palette.TextDim : Palette.Warning)}>{(owned ? "Freigeschaltet" : ok ? "Verfügbar" : reason)}</color></size>",
+                        18, Palette.Text, -1, 1);
+                    string cost = $"<b>{p.xpCost} XP</b>" + (p.moneyCents > 0 ? $"\n<size=16>+ {Money.Format(p.moneyCents)}</size>" : "") + $"\n<size=15><color={Palette.Rich(Palette.TextDim)}>ab Level {p.minLevel}</color></size>";
+                    Text(row, cost, 20, Palette.Accent, 130);
+                    string id = p.id;
+                    var b = UiKit.Button(row, owned ? "Aktiv" : "Freischalten", () =>
+                    {
+                        var r = GameRoot.Instance.Execute(Command.BuyPerk(id));
+                        if (r.ok) Sfx.Play(SfxId.LevelUp, 0.8f);
+                        Show(Tab.Career);
+                    }, 180, 56, accent: ok);
+                    b.interactable = ok;
+                }
+            }
+        }
+
+        void BuildContracts(Simulation sim)
+        {
+            var s = sim.State;
+            if (!sim.HasPerk(Perks.HostingContracts)) return;
+            Section("Hosting-Verträge");
+            int free = sim.OnlineServerCount - sim.ReservedServers;
+            Note($"Server online: {sim.OnlineServerCount}, davon vermietet: {sim.ReservedServers}. Bezahlt wird jeden Morgen nach Verfügbarkeit; " +
+                 "mehr als 2 Stunden Ausfall am Tag kosten Ruf. Wer bis zum Ende 95 % schafft, bekommt XP und Ruf.");
+            foreach (var k in s.contracts)
+            {
+                var row = Row(80);
+                int hours = k.hoursUp + k.hoursDown;
+                string state = k.down ? $"<color={Palette.Rich(Palette.Warning)}>AUSFALL – Server nicht erreichbar</color>" : $"<color={Palette.Rich(Palette.Money)}>läuft</color>";
+                Text(row, $"<b>{k.customer}</b>\n<size=16><color={Palette.Rich(Palette.TextDim)}>{k.servers} Server · noch {k.daysLeft} Tag(e)</color></size>", 19, Palette.Text, 330);
+                Text(row, $"{state}\n<size=16><color={Palette.Rich(Palette.TextDim)}>heute {k.hoursUp}/{hours} h verfügbar</color></size>", 18, Palette.Text, -1, 1);
+                Text(row, $"<b>{Money.Format(k.payPerDayCents)}</b>\n<size=15><color={Palette.Rich(Palette.TextDim)}>pro Tag</color></size>", 20, Palette.Money, 150);
+            }
+            foreach (var k in s.contractOffers)
+            {
+                var row = Row(80);
+                bool ok = free >= k.servers;
+                Text(row, $"<b>{k.customer}</b>  <size=15><color={Palette.Rich(Palette.Accent)}>ANGEBOT</color></size>\n<size=16><color={Palette.Rich(Palette.TextDim)}>{k.servers} Server für {k.days} Tage</color></size>", 19, Palette.Text, 330);
+                Text(row, ok ? $"<color={Palette.Rich(Palette.TextDim)}>Genug freie Server online.</color>"
+                             : $"<color={Palette.Rich(Palette.Warning)}>Braucht {k.servers} freie Server online (frei: {System.Math.Max(0, free)}).</color>", 17, Palette.Text, -1, 1);
+                Text(row, $"<b>{Money.Format(k.payPerDayCents)}</b>\n<size=15><color={Palette.Rich(Palette.TextDim)}>pro Tag</color></size>", 20, Palette.Money, 150);
+                int id = k.id;
+                var b = UiKit.Button(row, "Unterschreiben", () =>
+                {
+                    var r = GameRoot.Instance.Execute(Command.AcceptContract(id));
+                    if (r.ok) Sfx.Play(SfxId.Confirm);
+                    Show(Tab.Jobs);
+                }, 210, 56, accent: ok);
+                b.interactable = ok;
+            }
+            if (s.contractOffers.Count == 0) Note("Neue Vertragsangebote kommen jeden Morgen.");
         }
 
         void BuildBank(Simulation sim)

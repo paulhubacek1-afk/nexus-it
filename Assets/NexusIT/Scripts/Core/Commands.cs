@@ -33,6 +33,8 @@ namespace NexusIT.Core
         FireEmployee,
         TrainEmployee,
         PromoteEmployee,
+        BuyPerk,
+        AcceptContract,
     }
 
     /// <summary>
@@ -84,6 +86,8 @@ namespace NexusIT.Core
         public static Command Hire(int applicantId) => new Command { type = CommandType.HireApplicant, target = applicantId };
         public static Command Fire(int employeeId) => new Command { type = CommandType.FireEmployee, target = employeeId };
         public static Command Train(int employeeId) => new Command { type = CommandType.TrainEmployee, target = employeeId };
+        public static Command BuyPerk(string perkId) => new Command { type = CommandType.BuyPerk, defId = perkId };
+        public static Command AcceptContract(int contractId) => new Command { type = CommandType.AcceptContract, target = contractId };
         public static Command Promote(int employeeId) => new Command { type = CommandType.PromoteEmployee, target = employeeId };
     }
 
@@ -126,6 +130,8 @@ namespace NexusIT.Core
         PowerChanged,
         ServerStatus,
         StaffChanged,
+        PerkUnlocked,
+        ContractsChanged,
     }
 
     public enum Tone { Neutral, Good, Bad, Warning }

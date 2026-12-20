@@ -69,6 +69,16 @@ Assets/NexusIT/Tests/EditMode   NUnit-Tests der Simulation
 - `StaffController` erzeugt pro Mitarbeiter eine `EmployeeView` (Figur aus Grundkörpern) und gibt ihr den Standplatz an der
   Werkbank. Die Figur zeigt nur an, was die Simulation entscheidet.
 
+## Karriere (Phase 5)
+
+- `Perks.cs` definiert die Freischaltungen (Zweig, Stufe, XP, Geld, Mindestlevel, Anbau nötig). `company.perks` speichert die
+  gekauften, `company.xpSpent` die ausgegebenen XP; das Level rechnet weiter mit allen verdienten XP.
+- Die Wirkungen stehen als kleine Eigenschaften in `Simulation.Career.cs` (z. B. `UsedDefectChance`, `DeviceWatts`,
+  `ExpressPercentOfDeadline`) und werden an den bestehenden Stellen abgefragt.
+- Hosting-Verträge: Angebote jeden Morgen, stündlich bekommen die Verträge in Unterschriftsreihenfolge ihre Server
+  (online im Netzwerk), morgens wird anteilig nach verfügbaren Stunden bezahlt.
+- `CertificateWall` zeigt pro Freischaltung eine Urkunde in der Garage.
+
 ## Vorbereitung für Multiplayer (Phase 9)
 
 Die Trennung ist so gebaut, dass NEXUS CONNECT keinen Umbau der Spiellogik braucht:

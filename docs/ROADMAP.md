@@ -35,10 +35,14 @@ Offen für später: weitere Rollen aus dem Konzept (Netzwerk-Admin, Programmiere
 Projektmanagement) mit den Systemen, die sie brauchen; Aufträge gezielt zuweisen; Wege um Hindernisse (Mitarbeiter laufen
 heute auf festen Wegpunkten und weichen dem Spieler nicht aus); echte Figurenmodelle und Animationen.
 
-## Phase 5 – Karrierezweige und XP-Shop
+## Phase 5 – Karrierezweige und XP-Shop ✅
 
-- Techniker, Netzwerk, Server, Web, Software, KI als Zweige mit eigenen Auftragstypen.
-- XP-Shop: dauerhafte Freischaltungen (Werkzeuge, schnellere Diagnosen, bessere Kunden).
+XP-Shop „Karriere“ mit drei Zweigen (Technik, Unternehmen, Netzwerk & Server) zu je drei Stufen. Ausgegebene XP senken das
+Level nicht; die dritte Stufe (Meister) gibt es nur in einem Zweig. Neuer Auftragstyp Hosting-Verträge (Bezahlung nach
+Verfügbarkeit). Jede Freischaltung hängt als Urkunde an der Garagenwand.
+
+Offen für später: Zweige Web, Software und KI mit eigenen Auftragstypen, sobald es die Systeme dafür gibt (Phase 7);
+Werkzeug-Freischaltungen, die neue Arbeitsschritte bringen (z. B. Messgeräte).
 
 ## Phase 6 – Rechenzentrum, Drohnen und Roboter
 

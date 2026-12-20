@@ -114,5 +114,8 @@ namespace NexusIT.Core
         public const int StaffSeizureMotivationLoss = 30;
         public const int AdminHostingBonusPercent = 20;
         public const int AdminEnergySavingPercent = 10;
+
+        // Career (phase 5)
+        public const int XpPerContractServer = 20;
     }
 }

@@ -7,7 +7,7 @@ Du nimmst Reparaturaufträge an, findest den Fehler, tauschst Teile, lieferst au
 
 ![Werkbank nach bestandenem Funktionstest](docs/img/werkbank.png)
 
-## Stand: Phase 4 – Mitarbeiter
+## Stand: Phase 5 – Karriere und XP-Shop
 
 Was jetzt im Spiel steckt:
 
@@ -38,6 +38,10 @@ Was jetzt im Spiel steckt:
   einen Server aus und bringt mehr Hosting-Geld. Jeder hat Können, Tempo, Gehalt, Motivation und Müdigkeit; Schulungen und
   Beförderungen machen das Team besser. Ohne Gehalt sinkt die Stimmung, bei Motivation 0 wird gekündigt. Mitarbeiter
   arbeiten sichtbar in der Garage, kommen morgens durchs Tor und gehen abends heim.
+- **Karriere & XP-Shop** (Terminal → *Karriere*): Verdiente XP gibst du für dauerhafte Freischaltungen in drei Zweigen aus
+  – Technik, Unternehmen, Netzwerk & Server –, dein Level sinkt dabei nicht. Die Meister-Stufe gibt es nur in einem Zweig.
+  Mit *Hosting-Verträge* mieten Firmen deine Server für mehrere Tage und zahlen nach Verfügbarkeit. Jede Freischaltung hängt
+  als Urkunde an der Garagenwand.
 - **Startsequenz und Animationen**: Studio-Logo-Video, „NEXUS OS“-Boot mit Glitch-Logo, animierter Titel,
   Röhrenmonitor-Terminal, einfliegendes HUD, Tageskarte, Garagentor, Funken und Staub, Notbeleuchtung.
 - Komplett **offline** spielbar. Keine Konten, keine kostenpflichtigen Dienste.

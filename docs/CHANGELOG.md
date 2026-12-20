@@ -1,5 +1,33 @@
 # Changelog
 
+## Phase 5 – Karriere und XP-Shop (2026-12-20)
+
+### Neu
+
+- **XP-Shop „Karriere“** im Terminal mit drei Zweigen zu je drei Stufen:
+  - **Technik**: Teilekenner (Gebrauchtteile nur noch 8 % defekt), Expressservice (Expressbonus früher und doppelt so hoch),
+    Meisterbetrieb (Kunden zahlen 20 % mehr, +25 % XP pro Auftrag).
+  - **Unternehmen**: Mundpropaganda (25 % mehr Anfragen, ein Angebot mehr gleichzeitig), Personalentwicklung (Mitarbeiter 10 %
+    schneller, Schulungen 30 % billiger), Einkaufsverbund (Ersatzteile 15 % günstiger).
+  - **Netzwerk & Server** (braucht den Anbau): Effiziente Netzteile (−20 % Strom), Hosting-Verträge (neuer Auftragstyp),
+    Rechenzentrums-Know-how (+25 % Hosting, +20 % Vertragsgeld).
+  - Kosten: XP, ab Stufe 2 zusätzlich Geld, dazu ein Mindestlevel. Ausgegebene XP senken das Level nicht.
+  - **Spezialisierung**: Die Meister-Stufe gibt es nur in einem Zweig.
+- **Hosting-Verträge**: Jeden Morgen zwei Angebote (1–3 Server, 3–7 Tage). Unterschreiben geht nur mit genug freien Servern
+  online. Bezahlt wird morgens nach Stunden mit erreichbaren Servern; mehr als 2 Stunden Ausfall am Tag kostet Ruf. Wer am Ende
+  95 % Verfügbarkeit schafft, bekommt XP und Ruf.
+- **Urkundenwand** in der Garage: Jede Freischaltung hängt als gerahmte Urkunde an der Wand, Meister-Stufen mit Goldsiegel.
+- HUD zeigt freie XP, Meister-Freischaltung wird mit einem Moment gefeiert. Terminal-Tabs gekürzt („Ausbau“, „Finanzen“).
+- Spielstand-Version 5 (alte Spielstände laden weiter).
+
+### Getestet
+
+- 8 neue Core-Tests (XP-Kosten ohne Levelverlust, Voraussetzungen, nur ein Meister-Zweig, weniger defekte Gebrauchtteile,
+  günstigere Teile, weniger Stromlast, Hosting-Vertrag mit 12 Stunden Ausfall zahlt die Hälfte, alte Spielstände).
+  Insgesamt 58 Core-Tests und 54 Unity-Tests bestanden.
+- Im Editor gespielt: Karriere-Tab, Freischalten, Urkunden an der Wand, Vertrag unterschreiben und im Auftrags-Tab sehen.
+- Windows-Build erfolgreich. Nicht getestet: Balancing der XP-Kosten über viele Spieltage.
+
 ## Phase 4 – Mitarbeiter (2026-12-20)
 
 ### Neu
