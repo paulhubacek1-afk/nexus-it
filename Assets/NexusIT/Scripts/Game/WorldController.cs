@@ -59,12 +59,28 @@ namespace NexusIT.Game
 
         public WorkbenchStation StationFor(int workbenchIndex) => _stations.TryGetValue(workbenchIndex, out var s) ? s : null;
 
+        // Placed workbenches (phase 3) bring their own anchor and station at runtime.
+        public void RegisterAnchor(SpotAnchor a) => _anchors[(a.area, a.index)] = a;
+        public void RegisterStation(WorkbenchStation s) => _stations[s.workbenchIndex] = s;
+
+        public void UnregisterAnchor(SpotAnchor a)
+        {
+            if (_anchors.TryGetValue((a.area, a.index), out var cur) && cur == a) _anchors.Remove((a.area, a.index));
+        }
+
+        public void UnregisterStation(WorkbenchStation s)
+        {
+            if (_stations.TryGetValue(s.workbenchIndex, out var cur) && cur == s) _stations.Remove(s.workbenchIndex);
+        }
+
         void Rebuild()
         {
             foreach (var v in _views.Values) if (v != null) Destroy(v.gameObject);
             _views.Clear();
             var sim = GameRoot.Instance != null ? GameRoot.Instance.Sim : null;
             ApplyGarageLevel(sim?.State.company.garageLevel ?? 1);
+            if (FacilityController.Instance != null) FacilityController.Instance.Rebuild();
+            if (BuildModeController.Instance != null) BuildModeController.Instance.Cancel();
             if (sim == null) return;
 
             foreach (var pc in sim.State.computers) Spawn(pc);

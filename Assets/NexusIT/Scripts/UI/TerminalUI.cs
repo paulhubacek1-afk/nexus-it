@@ -15,7 +15,7 @@ namespace NexusIT.Game
     {
         public static TerminalUI Instance { get; private set; }
 
-        enum Tab { Jobs, Shop, Bank, Company }
+        enum Tab { Jobs, Shop, Build, Bank, Company }
 
         Canvas _canvas;
         RectTransform _content;
@@ -64,13 +64,14 @@ namespace NexusIT.Game
             var tabs = UiKit.Rect(win.transform, "Tabs");
             tabs.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(32, -70), new Vector2(-64, 56));
             UiKit.HList(tabs, 12);
-            _tabButtons[Tab.Jobs] = UiKit.Button(tabs, "Aufträge", () => Show(Tab.Jobs), 240);
-            _tabButtons[Tab.Shop] = UiKit.Button(tabs, "Teilehandel", () => Show(Tab.Shop), 240);
-            _tabButtons[Tab.Bank] = UiKit.Button(tabs, "Bank", () => Show(Tab.Bank), 160);
-            _tabButtons[Tab.Company] = UiKit.Button(tabs, "Firma & Finanzen", () => Show(Tab.Company), 280);
+            _tabButtons[Tab.Jobs] = UiKit.Button(tabs, "Aufträge", () => Show(Tab.Jobs), 190);
+            _tabButtons[Tab.Shop] = UiKit.Button(tabs, "Teilehandel", () => Show(Tab.Shop), 200);
+            _tabButtons[Tab.Build] = UiKit.Button(tabs, "Ausbau & Server", () => Show(Tab.Build), 240);
+            _tabButtons[Tab.Bank] = UiKit.Button(tabs, "Bank", () => Show(Tab.Bank), 120);
+            _tabButtons[Tab.Company] = UiKit.Button(tabs, "Firma & Finanzen", () => Show(Tab.Company), 250);
             var spacer = UiKit.Rect(tabs, "Spacer");
             UiKit.Size(spacer, -1, 10, 1);
-            UiKit.Button(tabs, "Schließen [ESC]", Close, 240);
+            UiKit.Button(tabs, "Schließen [ESC]", Close, 220);
 
             var scrollHost = UiKit.Rect(win.transform, "Body");
             scrollHost.Anchor(new Vector2(0, 0), new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(-64, -190));
@@ -117,6 +118,11 @@ namespace NexusIT.Game
 
         void Show(Tab tab)
         {
+            if (tab != _tab)
+            {
+                var scroll = _content.GetComponentInParent<ScrollRect>();
+                if (scroll != null) scroll.verticalNormalizedPosition = 1f;
+            }
             _tab = tab;
             _dirty = false;
             _refreshTimer = 5f; // deadlines and timers tick down
@@ -128,6 +134,7 @@ namespace NexusIT.Game
             {
                 case Tab.Jobs: BuildJobs(sim); break;
                 case Tab.Shop: BuildShop(sim); break;
+                case Tab.Build: BuildExpansion(sim); break;
                 case Tab.Bank: BuildBank(sim); break;
                 case Tab.Company: BuildCompany(sim); break;
             }
@@ -268,6 +275,109 @@ namespace NexusIT.Game
             Show(Tab.Shop);
         }
 
+        void BuildExpansion(Simulation sim)
+        {
+            var s = sim.State;
+            var c = s.company;
+            string req(bool ok, string t) => $"<color={Palette.Rich(ok ? Palette.Money : Palette.Warning)}>{(ok ? "■" : "□")} {t}</color>";
+
+            Section("Gebäude");
+            if (c.garageLevel >= 3)
+            {
+                Note($"<b>Garage mit Anbau</b> – Büro und Serverraum hinter der Garage (Tür in der Rückwand). Miete {Money.Format(c.rentCents)} alle {Balance.RentIntervalDays} Tage. " +
+                     "Weitere Gebäude kommen in einer späteren Phase.");
+            }
+            else
+            {
+                bool annex = c.garageLevel == 2;
+                long cost = annex ? Balance.AnnexCostCents : Balance.GarageUpgradeCostCents;
+                int lvl = annex ? Balance.AnnexMinLevel : Balance.GarageUpgradeMinLevel;
+                int rep = annex ? Balance.AnnexMinReputation : Balance.GarageUpgradeMinReputation;
+                var up = Row(140);
+                string what = annex
+                    ? $"<b>Anbau: Büro und Serverraum</b>\n{Balance.AnnexCellsX}×{Balance.AnnexCellsZ} m zum freien Einrichten, mit Glasfaser-Router und eigenem Stromkreis. Danach kostet die Miete {Money.Format(Balance.AnnexRentCents)}."
+                    : $"<b>Garage renovieren</b>\nNeues LED-Licht statt der flackernden Glühbirne, frische Wände und eine zweite Werkbank. Danach kostet die Miete {Money.Format(Balance.RenovatedRentCents)}.";
+                Text(up, what + "\n" +
+                         $"{req(c.moneyCents >= cost, Money.Format(cost))}   {req(c.level >= lvl, "Firmenlevel " + lvl)}   " +
+                         $"{req(c.reputation >= rep, "Ruf " + rep)}   {req(c.debtCents == 0, "keine Schulden")}", 19, Palette.Text, -1, 1);
+                UiKit.Button(up, annex ? "Anbau bauen" : "Renovieren", () =>
+                {
+                    var r = GameRoot.Instance.Execute(Command.UpgradeGarage());
+                    if (r.ok) Close();
+                    else Show(Tab.Build);
+                }, 220, 56, accent: true);
+            }
+            if (!sim.HasAnnex)
+            {
+                Note("Möbel frei platzieren, Server-Racks, Switches und Server gibt es mit dem Anbau.");
+                return;
+            }
+
+            Section("Einrichtung");
+            Note("Möbel kaufst du hier und stellst sie im Anbau auf: Den Boden anschauen, [R] dreht, [E] stellt auf, [F] bricht ab. " +
+                 $"Der Durchgang zur Garage bleibt frei. Abbauen bringt {Balance.FurnitureRefundPercent} % zurück.");
+            foreach (var f in sim.Content.furniture)
+            {
+                int placed = 0;
+                foreach (var pf in s.facility.furniture) if (pf.defId == f.id) placed++;
+                var row = Row(80);
+                Text(row, $"<b>{f.name}</b>  <size=16><color={Palette.Rich(Palette.TextDim)}>{f.sizeX}×{f.sizeZ} m{(placed > 0 ? $" · aufgestellt: {placed}" : "")}</color></size>\n<size=17><color={Palette.Rich(Palette.TextDim)}>{f.description}</color></size>", 20, Palette.Text, -1, 1);
+                Text(row, Money.Format(f.priceCents), 20, Palette.Money, 130);
+                string id = f.id;
+                bool can = c.moneyCents >= f.priceCents && c.level >= f.minLevel;
+                var b = UiKit.Button(row, "Platzieren", () =>
+                {
+                    Close();
+                    BuildModeController.Instance?.Begin(id);
+                }, 200, 48, accent: can);
+                b.interactable = can;
+            }
+
+            Section("Netzwerk & Server");
+            Note("Gekaufte Geräte liegen im Inventar. Am Rack: freien Einschub anschauen, [E] Server bzw. [F] Switch einbauen. " +
+                 $"Dann ein Patchkabel ({Money.Format(Balance.CableCostCents)}) vom Gerät zum Glasfaser-Router an der Wand stecken – oder über einen Switch, wenn die {Balance.RouterPorts} Router-Ports nicht reichen.");
+            foreach (var d in sim.Content.devices)
+            {
+                int stock = 0;
+                foreach (var i in s.inventory) if (i.defId == d.id) stock++;
+                var row = Row(80);
+                string income = d.kind == DeviceKind.Server ? $" · {Money.Format(d.incomeCentsPerHour)}/h" : $" · {d.ports} Ports";
+                string lvl = c.level < d.minLevel ? $" · <color={Palette.Rich(Palette.Warning)}>ab Level {d.minLevel}</color>" : "";
+                Text(row, $"<b>{d.name}</b>  <size=16><color={Palette.Rich(Palette.TextDim)}>{d.watts} W{income}{lvl}{(stock > 0 ? $" · im Lager: {stock}" : "")}</color></size>\n<size=17><color={Palette.Rich(Palette.TextDim)}>{d.description}</color></size>", 20, Palette.Text, -1, 1);
+                Text(row, Money.Format(d.priceCents), 20, Palette.Money, 130);
+                string id = d.id;
+                var b = UiKit.Button(row, "Kaufen", () => Buy(id, Tab.Build), 200, 48, accent: true);
+                b.interactable = c.moneyCents >= d.priceCents && c.level >= d.minLevel;
+            }
+
+            Section("Serverraum");
+            var f2 = s.facility;
+            int load = sim.PowerLoad, cap = sim.CircuitCapacity;
+            long energyDay = (long)load * 24 * Balance.EnergyCentsPerKwh / 1000;
+            var power = Row(110);
+            Text(power, $"Stromkreis: <b>{load} W</b> von {cap} W{(f2.breakerTripped ? $"  <color={Palette.Rich(Palette.Warning)}>SICHERUNG AUSGELÖST – am Sicherungskasten wieder einschalten</color>" : "")}\n" +
+                        $"Hosting: <color={Palette.Rich(Palette.Money)}>{Money.Format(sim.HostingIncomePerHour)}/h</color> · Strom etwa {Money.Format(energyDay)}/Tag ({Balance.EnergyCentsPerKwh} ct/kWh, morgens abgerechnet) · " +
+                        $"bisher verdient: {Money.Format(f2.hostingEarnedCents)}", 19, Palette.Text, -1, 1);
+            int next = f2.circuitLevel + 1;
+            bool more = next < Balance.CircuitWatts.Length;
+            var up2 = UiKit.Button(power, more ? $"Auf {Balance.CircuitWatts[next]} W ({Money.Format(Balance.CircuitUpgradeCents[next])})" : "Maximum", () =>
+            {
+                var r = GameRoot.Instance.Execute(Command.UpgradeCircuit());
+                if (r.ok) Sfx.Play(SfxId.Confirm);
+                Show(Tab.Build);
+            }, 330, 56, accent: more);
+            up2.interactable = more && c.moneyCents >= Balance.CircuitUpgradeCents[next];
+
+            if (f2.devices.Count == 0) Note("Noch keine Geräte eingebaut.");
+            foreach (var d in f2.devices)
+            {
+                var def = sim.Content.Device(d.defId);
+                string reason = sim.OfflineReason(d);
+                string state = reason == null ? $"<color={Palette.Rich(Palette.Money)}>ONLINE</color>" : $"<color={Palette.Rich(Palette.Warning)}>OFFLINE</color> – {reason}";
+                Note($"{def?.name} · Rack-Einschub {d.slot + 1} · {state}");
+            }
+        }
+
         void BuildBank(Simulation sim)
         {
             var s = sim.State;
@@ -316,11 +426,11 @@ namespace NexusIT.Game
                  "Schraubendreher, Diagnose-Stick und Installations-USB sind als Arbeitswerkzeug geschützt. Reicht das nicht, ist die Firma insolvent.");
         }
 
-        void Buy(string defId)
+        void Buy(string defId, Tab back = Tab.Shop)
         {
             var r = GameRoot.Instance.Execute(Command.Buy(defId));
             if (r.ok) Sfx.Play(SfxId.Confirm);
-            Show(Tab.Shop);
+            Show(back);
         }
 
         void BuildCompany(Simulation sim)
@@ -347,25 +457,6 @@ namespace NexusIT.Game
                 Show(Tab.Company);
             }, 260, 56, accent: c.debtCents > 0);
             pay.interactable = c.debtCents > 0;
-
-            Section("Ausbau");
-            var up = Row(130);
-            bool done = c.garageLevel >= 2;
-            string req(bool ok, string t) => $"<color={Palette.Rich(ok ? Palette.Money : Palette.Warning)}>{(ok ? "■" : "□")} {t}</color>";
-            Text(up, done
-                ? "<b>Renovierte Garage</b>\nNeues LED-Licht, frisch gestrichene Wände und eine zweite Werkbank. Nächste Stufe: kleines Büro (Phase 3)."
-                : $"<b>Garage renovieren</b>\nNeues LED-Licht statt der flackernden Glühbirne, frische Wände und eine zweite Werkbank. Danach kostet die Miete {Money.Format(Balance.RenovatedRentCents)}.\n" +
-                  $"{req(c.moneyCents >= Balance.GarageUpgradeCostCents, Money.Format(Balance.GarageUpgradeCostCents))}   " +
-                  $"{req(c.level >= Balance.GarageUpgradeMinLevel, "Firmenlevel " + Balance.GarageUpgradeMinLevel)}   " +
-                  $"{req(c.reputation >= Balance.GarageUpgradeMinReputation, "Ruf " + Balance.GarageUpgradeMinReputation)}   " +
-                  $"{req(c.debtCents == 0, "keine Schulden")}", 19, Palette.Text, -1, 1);
-            var upBtn = UiKit.Button(up, done ? "Erledigt" : "Renovieren", () =>
-            {
-                var r = GameRoot.Instance.Execute(Command.UpgradeGarage());
-                if (r.ok) Close();
-                else Show(Tab.Company);
-            }, 220, 56, accent: !done);
-            upBtn.interactable = !done;
 
             Section("Statistik");
             string avg = s.stats.ratingCount > 0 ? $"{s.stats.ratingSum / (float)s.stats.ratingCount:0.0}/5 aus {s.stats.ratingCount} Bewertungen" : "noch keine Bewertungen";

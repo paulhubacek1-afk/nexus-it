@@ -6,7 +6,7 @@ namespace NexusIT.Core
     // All persistent state lives in these plain [Serializable] classes (lists only, no dictionaries),
     // so the same data can be written by Unity's JsonUtility, sent over the network and validated by a server.
 
-    public enum ItemKind { Part, Tool }
+    public enum ItemKind { Part, Tool, Device }
 
     [Serializable]
     public class InventoryItem
@@ -107,6 +107,52 @@ namespace NexusIT.Core
         public int seizures;
     }
 
+    /// <summary>A piece of furniture the player placed on the annex grid (phase 3).</summary>
+    [Serializable]
+    public class PlacedFurniture
+    {
+        public int uid;
+        public string defId;
+        public int x, z;        // grid cell of the footprint's minimum corner
+        public int rot;         // 0..3, quarter turns; rot 0 = front faces the garage
+        public int spot = -1;   // workbench spot index for placed workbenches
+    }
+
+    /// <summary>A switch or server mounted in a rack slot.</summary>
+    [Serializable]
+    public class RackDevice
+    {
+        public int uid;
+        public string defId;
+        public int rackUid;
+        public int slot;
+        public bool online;         // last computed network state (for change events)
+        public int onlineMinutes;   // online minutes in the current billing hour
+    }
+
+    /// <summary>A patch cable between two ports. Device 0 is the building's fiber router.</summary>
+    [Serializable]
+    public class CableLink
+    {
+        public int uid;
+        public int deviceA, portA;
+        public int deviceB, portB;
+    }
+
+    [Serializable]
+    public class FacilityState
+    {
+        public List<PlacedFurniture> furniture = new List<PlacedFurniture>();
+        public List<RackDevice> devices = new List<RackDevice>();
+        public List<CableLink> cables = new List<CableLink>();
+        public int circuitLevel;            // index into Balance.CircuitWatts
+        public bool breakerTripped;
+        public long energyWattMinutes;      // since the last electricity bill
+        public long hostingEarnedCents;
+        public long hostingTodayCents;
+        public bool firstServerOnline;
+    }
+
     [Serializable]
     public class GameStats
     {
@@ -129,7 +175,7 @@ namespace NexusIT.Core
     [Serializable]
     public class GameState
     {
-        public int saveVersion = 2;
+        public int saveVersion = 3;
         public int seed;
         public uint rng;
         public long minute;             // game time in minutes since day 1, 00:00
@@ -146,6 +192,7 @@ namespace NexusIT.Core
         public List<int> marketPercent = new List<int>();        // price level per PartType, 100 = list price
         public List<int> marketYesterday = new List<int>();
         public List<string> regulars = new List<string>();
+        public FacilityState facility = new FacilityState();
 
         public int Day => (int)(minute / (24 * 60)) + 1;
         public int HourOfDay => (int)(minute / 60 % 24);

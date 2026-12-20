@@ -7,7 +7,7 @@ namespace NexusIT.Core
     /// The authoritative game rules of NEXUS IT. Pure C#, deterministic (seeded RNG stored in the state),
     /// no UnityEngine dependency: the same class runs in singleplayer, on a multiplayer host and in tests.
     /// </summary>
-    public sealed class Simulation
+    public sealed partial class Simulation
     {
         public GameState State { get; }
         public ContentDatabase Content { get; }
@@ -36,7 +36,11 @@ namespace NexusIT.Core
                 if (j.faultyParts == null) j.faultyParts = new List<PartType>();
                 if (j.fixedParts == null) j.fixedParts = new List<PartType>();
             }
-            s.saveVersion = 2;
+            if (s.facility == null) s.facility = new FacilityState();
+            if (s.facility.furniture == null) s.facility.furniture = new List<PlacedFurniture>();
+            if (s.facility.devices == null) s.facility.devices = new List<RackDevice>();
+            if (s.facility.cables == null) s.facility.cables = new List<CableLink>();
+            s.saveVersion = 3;
         }
 
         // ------------------------------------------------------------------ new game
@@ -120,8 +124,11 @@ namespace NexusIT.Core
                 }
             }
 
+            FacilityMinute();
+
             bool morning = s.minute % (24 * 60) == Balance.DayStartHour * 60;
             if (morning) UpdateMarket();
+            if (morning) BillEnergy();
             if (s.minute >= s.company.nextRentMinute) DueRent();
             if (morning && !s.company.bankrupt) DueLoanRate();
         }
@@ -150,6 +157,14 @@ namespace NexusIT.Core
                 case CommandType.BuyUsed: return BuyUsed(cmd.defId);
                 case CommandType.TakeLoan: return TakeLoan(cmd.target);
                 case CommandType.RepayLoan: return RepayLoan();
+                case CommandType.PlaceFurniture: return PlaceFurniture(cmd.defId, cmd.x, cmd.z, cmd.rot);
+                case CommandType.RemoveFurniture: return RemoveFurniture(cmd.target);
+                case CommandType.InstallDevice: return InstallDevice(cmd.target, cmd.spot, cmd.itemUid);
+                case CommandType.RemoveDevice: return RemoveDevice(cmd.target);
+                case CommandType.ConnectCable: return ConnectCable(cmd.target, cmd.spot, cmd.deviceB, cmd.portB);
+                case CommandType.DisconnectCable: return DisconnectCable(cmd.target, cmd.spot);
+                case CommandType.ResetBreaker: return ResetBreaker();
+                case CommandType.UpgradeCircuit: return UpgradeCircuit();
                 default: return CommandResult.Fail("Unbekannter Befehl.");
             }
         }
@@ -175,7 +190,7 @@ namespace NexusIT.Core
         {
             var part = Content.Part(defId);
             var tool = part == null ? Content.Tool(defId) : null;
-            if (part == null && tool == null) return CommandResult.Fail("Unbekannter Artikel.");
+            if (part == null && tool == null) return BuyDevice(defId);
             if (tool != null && HasTool(tool.kind)) return CommandResult.Fail($"{tool.name} ist bereits vorhanden.");
             long price = part != null ? MarketPrice(part) : tool.priceCents;
             if (State.company.moneyCents < price) return CommandResult.Fail("Nicht genug Geld auf dem Konto.");
@@ -361,10 +376,10 @@ namespace NexusIT.Core
             var pc = State.Computer(pcId);
             if (pc == null) return CommandResult.Fail("Gerät nicht gefunden.");
             if (pc.area != SpotArea.Carried || pc.carriedBy != playerId) return CommandResult.Fail("Du trägst dieses Gerät nicht.");
-            int max = area == SpotArea.Intake ? Balance.IntakeSpots
-                    : area == SpotArea.Workbench ? Balance.WorkbenchSpots(State.company.garageLevel)
-                    : area == SpotArea.Pickup ? Balance.PickupSpots : 0;
-            if (spot < 0 || spot >= max) return CommandResult.Fail("Dieser Platz ist nicht verfügbar.");
+            bool exists = area == SpotArea.Workbench ? WorkbenchExists(spot)
+                    : area == SpotArea.Intake ? spot >= 0 && spot < Balance.IntakeSpots
+                    : area == SpotArea.Pickup && spot >= 0 && spot < Balance.PickupSpots;
+            if (!exists) return CommandResult.Fail("Dieser Platz ist nicht verfügbar.");
             if (State.ComputerAt(area, spot) != null) return CommandResult.Fail("Der Platz ist belegt.");
 
             var job = State.Job(pc.jobId);
@@ -414,21 +429,33 @@ namespace NexusIT.Core
         CommandResult UpgradeGarage()
         {
             var c = State.company;
-            if (c.garageLevel >= 2) return CommandResult.Fail("Die nächste Ausbaustufe (kleines Büro) kommt in einer späteren Phase.");
-            if (c.level < Balance.GarageUpgradeMinLevel) return CommandResult.Fail($"Benötigt Firmenlevel {Balance.GarageUpgradeMinLevel}.");
-            if (c.reputation < Balance.GarageUpgradeMinReputation) return CommandResult.Fail($"Benötigt Ruf {Balance.GarageUpgradeMinReputation}.");
+            if (c.garageLevel >= 3) return CommandResult.Fail("Weitere Gebäude kommen in einer späteren Phase.");
+            bool annex = c.garageLevel == 2;
+            long cost = annex ? Balance.AnnexCostCents : Balance.GarageUpgradeCostCents;
+            int minLevel = annex ? Balance.AnnexMinLevel : Balance.GarageUpgradeMinLevel;
+            int minRep = annex ? Balance.AnnexMinReputation : Balance.GarageUpgradeMinReputation;
+            if (c.level < minLevel) return CommandResult.Fail($"Benötigt Firmenlevel {minLevel}.");
+            if (c.reputation < minRep) return CommandResult.Fail($"Benötigt Ruf {minRep}.");
             if (c.debtCents > 0) return CommandResult.Fail("Mit offenen Schulden gibt dir niemand Handwerker.");
-            if (c.moneyCents < Balance.GarageUpgradeCostCents) return CommandResult.Fail($"Benötigt {Money.Format(Balance.GarageUpgradeCostCents)}.");
+            if (c.moneyCents < cost) return CommandResult.Fail($"Benötigt {Money.Format(cost)}.");
 
-            Spend(Balance.GarageUpgradeCostCents, "Garage renoviert");
+            if (annex)
+            {
+                Spend(cost, "Anbau: Büro und Serverraum");
+                c.garageLevel = 3;
+                c.rentCents = Balance.AnnexRentCents;
+                Emit(SimEventType.GarageUpgraded, 0, c.garageLevel,
+                    $"Der Anbau ist fertig: Durch die Tür hinten geht es ins Büro mit Serverecke. Möbel und Server gibt es am Terminal (Ausbau). Neue Miete: {Money.Format(Balance.AnnexRentCents)}.", Tone.Good);
+                return CommandResult.Ok();
+            }
+
+            Spend(cost, "Garage renoviert");
             c.garageLevel = 2;
             c.rentCents = Balance.RenovatedRentCents;
             Emit(SimEventType.GarageUpgraded, 0, c.garageLevel,
                 $"Garage renoviert! Neues Licht, frische Wände und eine zweite Werkbank. Die Miete steigt auf {Money.Format(Balance.RenovatedRentCents)}.", Tone.Good);
             return CommandResult.Ok();
         }
-
-        // ------------------------------------------------------------------ rules helpers
 
         ComputerState WorkbenchComputer(int pcId, out CommandResult err)
         {
@@ -650,6 +677,11 @@ namespace NexusIT.Core
                 var t = Content.Tool(i.defId);
                 if (t == null || t.kind == ToolKind.Screwdriver || t.kind == ToolKind.DiagnosticStick || t.kind == ToolKind.InstallUsb) return 0;
                 return t.priceCents * Balance.SeizureValuePercent / 100;
+            }
+            if (i.kind == ItemKind.Device)
+            {
+                var d = Content.Device(i.defId);
+                return d == null ? 0 : d.priceCents * Balance.SeizureValuePercent / 100;
             }
             var p = Content.Part(i.defId);
             if (p == null) return 0;
@@ -901,11 +933,11 @@ namespace NexusIT.Core
             return item;
         }
 
-        void Earn(long cents, string reason)
+        void Earn(long cents, string reason, bool log = true)
         {
             State.company.moneyCents += cents;
             State.stats.earnedCents += cents;
-            Log($"+{Money.Format(cents)} {reason}");
+            if (log) Log($"+{Money.Format(cents)} {reason}");
             Emit(SimEventType.MoneyChanged, 0, cents, reason, Tone.Good);
         }
 

@@ -42,6 +42,19 @@ Assets/NexusIT/Tests/EditMode   NUnit-Tests der Simulation
 - **Neue Aktion**: einen `CommandType` plus Factory in `Commands.cs` anlegen, in `Simulation.Execute` prüfen und ausführen,
   einen Test schreiben, dann in einem `Interactable` als Option anbieten.
 - **Neues Gebäude oder Ausbaustufe**: `GarageLevelVisual` an Objekte hängen (min/max Level); Logik in `Simulation.UpgradeGarage`.
+- **Neues Möbelstück oder Gerät**: Eintrag in `DefaultContent.cs` (`FurnitureDef` bzw. `DeviceDef`). Das Modell baut
+  `FurnitureView` bzw. `DeviceView` aus Grundformen; Regeln (Raster, Strom, Netzwerk) stehen in `Simulation.Facility.cs`.
+
+## Anbau, Raster und Netzwerk (Phase 3)
+
+- `FacilityState` im Spielstand: platzierte Möbel (Rasterzelle, Drehung), Geräte im Rack (Einschub), Kabel (zwei Port-Enden;
+  Gerät 0 ist der Glasfaser-Router), Stromkreis-Stufe, Sicherung, Stromzähler.
+- `AnnexGrid` rechnet Rasterzellen in Weltkoordinaten um. Der Bau-Modus fragt `Simulation.CanPlace` für die Vorschau
+  und schickt erst beim Aufstellen einen `PlaceFurniture`-Befehl, den die Simulation noch einmal prüft.
+- Online ist ein Gerät, wenn eine Breitensuche vom Router über Kabel es erreicht; nur Switches leiten weiter.
+  Das wird nach jeder Änderung und jede Spielminute neu berechnet und als `ServerStatus`-Ereignis gemeldet.
+- `FacilityController` baut Möbel, Geräte, Ports und Kabel aus dem Zustand. Platzierte Werkbänke melden ihren Ablageplatz
+  und ihren Monitor beim `WorldController` an, damit PCs dort wie auf den festen Werkbänken stehen.
 
 ## Vorbereitung für Multiplayer (Phase 9)
 

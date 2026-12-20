@@ -107,7 +107,7 @@ namespace NexusIT.Game
 
             // Bottom: goal line
             var goalBg = UiKit.Panel(root, "Goal", Palette.PanelBg);
-            goalBg.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 36), new Vector2(980, 46));
+            goalBg.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 36), new Vector2(1240, 46));
             _goal = UiKit.Label(goalBg.transform, "GoalText", "", 20, Palette.Text, TextAlignmentOptions.Center);
             _goal.rectTransform.Stretch(6);
 
@@ -136,7 +136,7 @@ namespace NexusIT.Game
             _prompt.outlineColor = Palette.Shadow;
 
             _carry = UiKit.Label(root, "Carry", "", 20, Palette.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
-            _carry.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 96), new Vector2(900, 30));
+            _carry.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 96), new Vector2(1500, 30));
 
             // Help line
             var help = UiKit.Label(root, "Help", "WASD bewegen · Maus umsehen · E/F/R interagieren · TAB Inventar · ESC Pause", 16, Palette.TextDim, TextAlignmentOptions.Bottom);
@@ -218,7 +218,11 @@ namespace NexusIT.Game
             // Carrying
             ComputerState carried = null;
             foreach (var pc in s.computers) if (pc.area == SpotArea.Carried && pc.carriedBy == root.LocalPlayerId) carried = pc;
-            _carry.text = carried != null ? $"Du trägst: {root.Content.Model(carried.modelId)?.name}  –  an einem freien Platz mit E abstellen" : "";
+            var cable = CableController.Instance;
+            if (BuildModeController.Active) _carry.text = BuildModeController.Instance.Hint ?? "";
+            else if (cable != null && cable.HasPending)
+                _carry.text = $"Patchkabel von {sim.DeviceName(cable.PendingDevice)} Port {cable.PendingPort + 1} in der Hand  –  an einem freien Port mit E einstecken  ·  [R] fallen lassen";
+            else _carry.text = carried != null ? $"Du trägst: {root.Content.Model(carried.modelId)?.name}  –  an einem freien Platz mit E abstellen" : "";
 
             UpdatePrompt();
         }
@@ -238,8 +242,19 @@ namespace NexusIT.Game
         static string GoalText(Simulation sim)
         {
             var c = sim.State.company;
-            if (c.garageLevel >= 2) return "Ziel erreicht: Garage renoviert! Nächste Stufe (kleines Büro) folgt in Phase 3.";
             string ok(bool b) => b ? Palette.Rich(Palette.Money) : Palette.Rich(Palette.TextDim);
+            if (c.garageLevel >= 3)
+            {
+                if (sim.State.facility.firstServerOnline)
+                    return "Ziel erreicht: Der erste Server ist online! Mehr Server = mehr Hosting-Einnahmen. Nächste Phase: Mitarbeiter.";
+                return "ZIEL: Ersten Server online bringen  ·  Rack, Server und Kabel  →  Terminal: Ausbau";
+            }
+            if (c.garageLevel == 2)
+            {
+                bool am = c.moneyCents >= Balance.AnnexCostCents, al = c.level >= Balance.AnnexMinLevel, ar = c.reputation >= Balance.AnnexMinReputation;
+                return $"ZIEL: Anbau mit Serverraum  ·  <color={ok(am)}>{Money.Format(Balance.AnnexCostCents)}</color>  ·  " +
+                       $"<color={ok(al)}>Level {Balance.AnnexMinLevel}</color>  ·  <color={ok(ar)}>Ruf {Balance.AnnexMinReputation}</color>  →  am Terminal";
+            }
             bool m = c.moneyCents >= Balance.GarageUpgradeCostCents;
             bool l = c.level >= Balance.GarageUpgradeMinLevel;
             bool r = c.reputation >= Balance.GarageUpgradeMinReputation;
@@ -285,7 +300,7 @@ namespace NexusIT.Game
                 case SimEventType.MoneyChanged:
                     if (_moneyTween != null) StopCoroutine(_moneyTween);
                     _moneyTween = StartCoroutine(CountMoney(GameRoot.Instance.Sim.State.company.moneyCents));
-                    if (e.amount > 0) Sfx.Play(SfxId.Cash, 0.8f);
+                    if (e.amount > 0) Sfx.Play(SfxId.Cash, e.text == "Hosting-Einnahmen" ? 0.25f : 0.8f);
                     break;
                 case SimEventType.XpGained:
                     Floater($"+{e.amount} XP", Palette.Accent);
@@ -294,7 +309,7 @@ namespace NexusIT.Game
                     Moment($"Level {e.amount}", "Neue Aufträge und Kunden werden freigeschaltet.");
                     break;
                 case SimEventType.GarageUpgraded:
-                    Moment("Garage renoviert!", e.text);
+                    Moment(e.amount >= 3 ? "Anbau fertig!" : "Garage renoviert!", e.text);
                     break;
                 case SimEventType.JobOffered:
                     Toast(e.text, Tone.Neutral);
@@ -308,6 +323,13 @@ namespace NexusIT.Game
                 case SimEventType.Bankrupt:
                 case SimEventType.LoanChanged:
                 case SimEventType.Seizure:
+                case SimEventType.PowerChanged:
+                case SimEventType.ServerStatus:
+                    if (e.type == SimEventType.ServerStatus && e.text != null && e.text.StartsWith("Dein erster Server"))
+                    {
+                        Moment("Erster Server online!", e.text);
+                        break;
+                    }
                     Toast(e.text, e.tone);
                     if (e.tone == Tone.Bad || e.tone == Tone.Warning) Sfx.Play(SfxId.Error, 0.7f);
                     else if (e.tone == Tone.Good) Sfx.Play(SfxId.Confirm, 0.7f);

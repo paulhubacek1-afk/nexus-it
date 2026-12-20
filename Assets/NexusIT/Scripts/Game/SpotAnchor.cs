@@ -26,7 +26,7 @@ namespace NexusIT.Game
                 switch (area)
                 {
                     case SpotArea.Intake: return "Eingangsregal";
-                    case SpotArea.Workbench: return index == 0 ? "Werkbank" : "Werkbank 2";
+                    case SpotArea.Workbench: return index == 0 ? "Werkbank" : $"Werkbank {index + 1}";
                     case SpotArea.Pickup: return "Abholregal";
                     default: return "Ablage";
                 }

@@ -47,6 +47,24 @@ namespace NexusIT.Core
             c.models.Add(Model("pc_gamer_old", "Gaming-PC 'Midnight'", 2, 2, "psu_500", "cpu_t2", "ram_t2", "cool_tower", "gpu_t2", "ssd_500"));
             c.models.Add(Model("pc_gamer_new", "Gaming-PC 'Vortex'", 3, 3, "psu_500", "cpu_t3", "ram_t3", "cool_tower", "gpu_t3", "ssd_500"));
 
+            c.furniture.AddRange(new[]
+            {
+                new FurnitureDef { id = "furn_workbench", name = "Werkbank", kind = FurnitureKind.Workbench, sizeX = 2, sizeZ = 1, priceCents = 600_00, minLevel = 3,
+                    description = "Ein weiterer Reparaturplatz mit Diagnose-Monitor. Mehr Werkbänke = mehr Geräte gleichzeitig." },
+                new FurnitureDef { id = "furn_rack", name = "Server-Rack (4 Einschübe)", kind = FurnitureKind.ServerRack, sizeX = 1, sizeZ = 1, priceCents = 450_00, minLevel = 3,
+                    description = "Nimmt bis zu vier Switches oder Server auf." },
+            });
+
+            c.devices.AddRange(new[]
+            {
+                new DeviceDef { id = "dev_switch8", name = "Switch 8-Port", kind = DeviceKind.Switch, ports = 8, watts = 15, priceCents = 120_00, minLevel = 3,
+                    description = "Verteilt den Internetanschluss auf mehrere Server." },
+                new DeviceDef { id = "dev_srv_basic", name = "Server 1HE 'Basis'", kind = DeviceKind.Server, ports = 1, watts = 220, priceCents = 900_00,
+                    incomeCentsPerHour = 4_50, minLevel = 3, description = "Webhosting für kleine Firmen. Zahlt nur, solange er online ist." },
+                new DeviceDef { id = "dev_srv_pro", name = "Server 2HE 'Pro'", kind = DeviceKind.Server, ports = 1, watts = 480, priceCents = 2_400_00,
+                    incomeCentsPerHour = 11_00, minLevel = 5, description = "Mehr Leistung für Online-Shops. Braucht viel Strom." },
+            });
+
             c.customerNames.AddRange(new[]
             {
                 "Frau Huber", "Herr Gruber", "Familie Wagner", "Bäckerei Steiner", "Herr Pichler", "Frau Moser",

@@ -21,6 +21,14 @@ namespace NexusIT.Core
         BuyUsed,
         TakeLoan,
         RepayLoan,
+        PlaceFurniture,
+        RemoveFurniture,
+        InstallDevice,
+        RemoveDevice,
+        ConnectCable,
+        DisconnectCable,
+        ResetBreaker,
+        UpgradeCircuit,
     }
 
     /// <summary>
@@ -40,6 +48,8 @@ namespace NexusIT.Core
         public SpotArea area;
         public int spot;
         public string defId;
+        public int x, z, rot;           // grid placement
+        public int deviceB, portB;      // second cable end (first end: target + spot)
 
         public static Command AcceptJob(int jobId) => new Command { type = CommandType.AcceptJob, target = jobId };
         public static Command Buy(string defId) => new Command { type = CommandType.BuyItem, defId = defId };
@@ -58,6 +68,15 @@ namespace NexusIT.Core
         public static Command BuyUsed(string defId) => new Command { type = CommandType.BuyUsed, defId = defId };
         public static Command TakeLoan(int offerIndex) => new Command { type = CommandType.TakeLoan, target = offerIndex };
         public static Command RepayLoan() => new Command { type = CommandType.RepayLoan };
+        public static Command PlaceFurniture(string defId, int x, int z, int rot) => new Command { type = CommandType.PlaceFurniture, defId = defId, x = x, z = z, rot = rot };
+        public static Command RemoveFurniture(int uid) => new Command { type = CommandType.RemoveFurniture, target = uid };
+        public static Command InstallDevice(int rackUid, int slot, int itemUid) => new Command { type = CommandType.InstallDevice, target = rackUid, spot = slot, itemUid = itemUid };
+        public static Command RemoveDevice(int deviceUid) => new Command { type = CommandType.RemoveDevice, target = deviceUid };
+        public static Command ConnectCable(int deviceA, int portA, int deviceB, int portB) =>
+            new Command { type = CommandType.ConnectCable, target = deviceA, spot = portA, deviceB = deviceB, portB = portB };
+        public static Command DisconnectCable(int device, int port) => new Command { type = CommandType.DisconnectCable, target = device, spot = port };
+        public static Command ResetBreaker() => new Command { type = CommandType.ResetBreaker };
+        public static Command UpgradeCircuit() => new Command { type = CommandType.UpgradeCircuit };
     }
 
     public readonly struct CommandResult
@@ -93,6 +112,11 @@ namespace NexusIT.Core
         MarketChanged,
         LoanChanged,
         Seizure,
+        FurnitureChanged,
+        DevicesChanged,
+        CablesChanged,
+        PowerChanged,
+        ServerStatus,
     }
 
     public enum Tone { Neutral, Good, Bad, Warning }

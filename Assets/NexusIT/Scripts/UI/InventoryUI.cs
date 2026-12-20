@@ -67,12 +67,26 @@ namespace NexusIT.Game
             _dirty = false;
             var tools = new StringBuilder($"<color={Palette.Rich(Palette.TextDim)}>WERKZEUG</color>\n");
             var stacks = new SortedDictionary<string, int>();
+            var devices = new SortedDictionary<string, int>();
             foreach (var i in sim.State.inventory)
             {
                 if (i.kind == ItemKind.Tool) { tools.Append("  ").Append(sim.Content.ItemName(i.defId)).Append('\n'); continue; }
+                if (i.kind == ItemKind.Device)
+                {
+                    string dk = sim.Content.ItemName(i.defId);
+                    devices.TryGetValue(dk, out int dn);
+                    devices[dk] = dn + 1;
+                    continue;
+                }
                 string key = sim.Content.ItemName(i.defId) + (i.KnownDefective ? $"  <color={Palette.Rich(Palette.Warning)}>(defekt)</color>" : i.used ? $"  <color={Palette.Rich(Palette.TextDim)}>(gebraucht)</color>" : "");
                 stacks.TryGetValue(key, out int n);
                 stacks[key] = n + 1;
+            }
+            if (devices.Count > 0)
+            {
+                tools.Append($"\n<color={Palette.Rich(Palette.TextDim)}>NETZWERK & SERVER</color>\n");
+                foreach (var kv in devices) tools.Append($"  {kv.Value}×  {kv.Key}\n");
+                tools.Append($"<color={Palette.Rich(Palette.TextDim)}>Am Rack im Anbau einbauen.</color>\n");
             }
             _tools.text = tools.ToString();
 

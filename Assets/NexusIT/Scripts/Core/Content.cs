@@ -32,6 +32,38 @@ namespace NexusIT.Core
         public string description;
     }
 
+    public enum FurnitureKind { Workbench, ServerRack }
+
+    /// <summary>Furniture for the annex grid. Size in grid cells (1 m) before rotation.</summary>
+    [Serializable]
+    public class FurnitureDef
+    {
+        public string id;
+        public string name;
+        public FurnitureKind kind;
+        public int sizeX = 1, sizeZ = 1;
+        public long priceCents;
+        public int minLevel;
+        public string description;
+    }
+
+    public enum DeviceKind { Switch, Server }
+
+    /// <summary>Rack-mounted network hardware. Servers earn hosting money per hour while they are online.</summary>
+    [Serializable]
+    public class DeviceDef
+    {
+        public string id;
+        public string name;
+        public DeviceKind kind;
+        public int ports;
+        public int watts;
+        public long priceCents;
+        public long incomeCentsPerHour;
+        public int minLevel;
+        public string description;
+    }
+
     /// <summary>A customer computer model: which part sits in which slot when it is healthy.</summary>
     [Serializable]
     public class ComputerModel
@@ -54,6 +86,8 @@ namespace NexusIT.Core
         public List<ToolDef> tools = new List<ToolDef>();
         public List<ComputerModel> models = new List<ComputerModel>();
         public List<string> customerNames = new List<string>();
+        public List<FurnitureDef> furniture = new List<FurnitureDef>();
+        public List<DeviceDef> devices = new List<DeviceDef>();
 
         [NonSerialized] Dictionary<string, PartDef> _parts;
         [NonSerialized] Dictionary<string, ToolDef> _tools;
@@ -77,6 +111,18 @@ namespace NexusIT.Core
         public ToolDef Tool(string id) { Index(); return id != null && _tools.TryGetValue(id, out var t) ? t : null; }
         public ComputerModel Model(string id) { Index(); return id != null && _models.TryGetValue(id, out var m) ? m : null; }
 
+        public FurnitureDef Furniture(string id)
+        {
+            if (furniture != null) foreach (var f in furniture) if (f.id == id) return f;
+            return null;
+        }
+
+        public DeviceDef Device(string id)
+        {
+            if (devices != null) foreach (var d in devices) if (d.id == id) return d;
+            return null;
+        }
+
         public ToolDef ToolOfKind(ToolKind kind)
         {
             foreach (var t in tools) if (t.kind == kind) return t;
@@ -88,7 +134,11 @@ namespace NexusIT.Core
             var p = Part(defId);
             if (p != null) return p.name;
             var t = Tool(defId);
-            return t != null ? t.name : defId;
+            if (t != null) return t.name;
+            var d = Device(defId);
+            if (d != null) return d.name;
+            var f = Furniture(defId);
+            return f != null ? f.name : defId;
         }
     }
 

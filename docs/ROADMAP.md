@@ -15,11 +15,14 @@ höhere Miete nach der Renovierung.
 
 Offen für später: Dispo, Insolvenzverfahren mit Neustart statt Spielende, Teile-Restlaufzeiten, echte Spieltests fürs Balancing.
 
-## Phase 3 – Gebäude und Ausbau
+## Phase 3 – Gebäude und Ausbau ✅
 
-- Kleines Büro, Werkstatt, Lager; Umzug und Mietverträge.
-- Möbel und Werkbänke frei platzieren (Rasterbau), Strom- und Netzwerk-Infrastruktur.
-- Erste Serverecke mit physischer Verkabelung (Patchpanel, Switch, Rack).
+Anbau mit Büro und Serverraum hinter der Garage, Bau-Modus mit 1-m-Raster (Werkbänke und Server-Racks frei platzieren,
+drehen, abbauen), Switches und Server im Rack, Patchkabel von Port zu Port bis zum Glasfaser-Router, eigener Stromkreis mit
+Sicherung und Ausbaustufen, Hosting-Einnahmen pro Stunde und tägliche Stromrechnung.
+
+Offen für später: Umzug in ein eigenes Gebäude mit Mietvertrag, Lager und Werkstatt als eigene Räume, Patchpanel,
+Kabelwege an der Wand, Kühlung und Hitze im Serverraum.
 
 ## Phase 4 – Mitarbeiter
 

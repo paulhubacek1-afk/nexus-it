@@ -7,7 +7,7 @@ Du nimmst Reparaturaufträge an, findest den Fehler, tauschst Teile, lieferst au
 
 ![Werkbank nach bestandenem Funktionstest](docs/img/werkbank.png)
 
-## Stand: Phase 2 – Garage mit Wirtschaft
+## Stand: Phase 3 – Garage mit Anbau und Serverraum
 
 Was jetzt im Spiel steckt:
 
@@ -21,12 +21,16 @@ Was jetzt im Spiel steckt:
 - **Bank**: Kredite mit Zinsen und Tagesraten, vorzeitige Tilgung.
 - **Teilemarkt** mit täglich schwankenden Preisen; **Gebrauchtteile** sind billiger, aber jedes fünfte ist kaputt.
 - **Kundenbewertungen** und **Stammkunden**, die öfter anrufen und besser zahlen.
+- **Anbau mit Serverraum**: Möbel im Bau-Modus auf einem Raster platzieren (Werkbänke, Server-Racks), Switches und Server
+  einbauen, Patchkabel von Port zu Port bis zum Glasfaser-Router stecken. Online-Server bringen stündlich Hosting-Geld,
+  kosten aber Strom. Zu viel Last lässt die Sicherung fliegen.
 - **Inventar** (`Tab`): Werkzeug und Teile; defekte Altteile verkaufst du an der Schrottkiste.
 - **Geld, Miete und Mahnwesen**: Alle 2 Tage werden 300 € Miete fällig. Wer nicht zahlen kann, bekommt
   Zahlungserinnerung → Mahnung (+30 €) → Inkasso (+90 €) → Pfändung (Arbeitswerkzeug bleibt geschützt) → Insolvenz,
   wenn auch die Pfändung nicht reicht. Gilt für Miete und Kreditraten. Schulden kann man am Terminal begleichen.
 - **Sichtbarer Fortschritt**: XP und Firmenlevel, Ruf (bessere Kunden, mehr Anfragen) und als erstes Ziel die
   **Garagen-Renovierung** (1.200 €, Level 2, Ruf 30): helleres Licht, gestrichene Wände, zweite Werkbank, Firmenlogo.
+  Danach der **Anbau** (2.500 €, Level 3, Ruf 35) und der erste Server.
 - **Hauptmenü, Pause, Einstellungen** (Lautstärke, Maus-Empfindlichkeit), **Speichern/Laden** in 3 Slots plus Autosave.
 - Komplett **offline** spielbar. Keine Konten, keine kostenpflichtigen Dienste.
 
@@ -41,7 +45,9 @@ Was jetzt im Spiel steckt:
 | E / F / R | Interaktionen (stehen am Fadenkreuz) |
 | R an einem leeren Steckplatz | anderes Teil aus dem Inventar wählen |
 | Tab oder I | Inventar |
-| Esc | Pause / Terminal schließen |
+| Bau-Modus: E / R / F | aufstellen / drehen / abbrechen |
+| Kabel in der Hand: R | Kabel fallen lassen |
+| Esc | Pause / Terminal schließen / Bau-Modus abbrechen |
 
 ## Projekt öffnen und bauen
 
@@ -62,7 +68,7 @@ Was jetzt im Spiel steckt:
 
 ## Tests
 
-- 26 EditMode-Tests für die Spiellogik (`Assets/NexusIT/Tests/EditMode`):
+- 36 EditMode-Tests für die Spiellogik (`Assets/NexusIT/Tests/EditMode`):
 
   ```bash
   unity test . --mode EditMode
@@ -71,7 +77,7 @@ Was jetzt im Spiel steckt:
 - Play-Tests laufen mit `PlaytestProbe` (Editor-Code): Er stellt den echten Spieler vor echte Objekte und löst
   deren Interaktionen aus. So werden Fadenkreuz-Auswahl, Optionen und Aktionen geprüft, nur der Tastendruck selbst wird ersetzt.
 
-![Bank im Terminal](docs/img/bank.png)
+![Bau-Modus im Anbau](docs/img/bau-modus.png)
 
 Was in jeder Phase wirklich getestet wurde und was nicht, steht in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 

@@ -1,5 +1,70 @@
 # Changelog
 
+## Phase 3 – Gebäude und Ausbau (2026-12-20)
+
+### Neu
+
+- **Anbau** als dritte Ausbaustufe (2.500 €, Level 3, Ruf 35):
+  - Hinter der Garage geht eine Tür in einen 6 × 5 m großen Raum mit Glasfaser-Router und Sicherungskasten.
+  - Danach kostet die Miete 700 €.
+- **Bau-Modus auf einem 1-m-Raster**:
+  - Möbel kaufst du am Terminal (*Ausbau & Server* → *Platzieren*).
+  - Eine Vorschau folgt dem Blick und rastet ein: grün, wenn der Platz frei ist; rot mit Grund, wenn nicht.
+  - [R] dreht, [E] stellt auf, [F] oder [Esc] bricht ab.
+  - Der Durchgang an der Tür bleibt frei.
+  - Abbauen (F halten) bringt 50 % zurück.
+- **Möbel**:
+  - **Werkbank**: ein weiterer Reparaturplatz mit eigenem Diagnose-Monitor, für beliebig viele Geräte gleichzeitig.
+  - **Server-Rack** mit 4 Einschüben.
+- **Netzwerk und Server**:
+  - Geräte: Switch mit 8 Ports, Server „Basis“ (4,50 €/h, 220 W) und Server „Pro“ (11 €/h, 480 W, ab Level 5).
+  - Am Rack mit [E] oder [F] einbauen, mit [F] (halten) wieder ausbauen.
+  - Patchkabel steckst du von Port zu Port; ein Kabel kostet 5 €.
+  - Ein Server ist nur online, wenn er über Kabel den Router erreicht. Nur Switches leiten weiter.
+  - Mit [R] lässt du ein Kabel in der Hand fallen. Mit [F] am Port ziehst du es ab.
+- **Strom**:
+  - Der Stromkreis schafft zuerst 600 W. Der Elektriker verstärkt ihn auf 1.500 W bzw. 4.000 W.
+  - Bei Überlast fliegt die Sicherung: Alle Server gehen offline, bis die Last passt und die Sicherung am Kasten wieder drin ist.
+- **Laufende Einnahmen und Kosten**:
+  - Hosting-Kunden zahlen stündlich für die Minuten, in denen ihr Server online war.
+  - Die Stromrechnung (35 ct/kWh) kommt jeden Morgen. Kann sie nicht bezahlt werden, startet das normale Mahnwesen.
+- Neues Ziel im HUD: Anbau bauen, dann den ersten Server online bringen (+50 XP).
+- Das Inventar zeigt Netzwerkgeräte. Bei einer Pfändung zählen Geräte im Lager zum halben Wert.
+- Spielstände von Phase 1 und 2 werden beim Laden ergänzt (Version 3).
+
+### Getestet
+
+- **36/36 EditMode-Tests** in Unity, davon 10 neu:
+  - Anbau-Bedingungen
+  - Raster mit Durchgang, Überlappung und gedrehten Möbeln
+  - Werkbank als Reparaturplatz
+  - Server nur mit Kabelweg zum Router online
+  - Switch leitet weiter, ein Server nicht
+  - Überlast, Sicherung und Stromkreis
+  - Stromrechnung
+  - Rack-Abbau
+  - Level-Sperre und kein Kauf ohne Anbau
+  - Speichern und Laden
+- **Play-Mode** im Editor mit den echten Interaktionen:
+  - Anbau bauen und durch die Tür schauen.
+  - Bau-Modus: Die Vorschau ist grün auf freien Feldern und rot im Durchgang; das Rack wird aufgestellt.
+  - Server und Switch über die Rack-Einschübe einbauen.
+  - Server–Switch–Router über die Ports verkabeln: Der erste Server geht online, und die Hosting-Einnahme kommt.
+  - Dritter Server: Die Sicherung fliegt. Erst nach dem Verstärken des Stromkreises lässt sie sich wieder einschalten.
+  - Einen Kunden-PC auf die Anbau-Werkbank stellen und dort den Funktionstest machen.
+  - Speichern, zum Titel zurück und laden: Möbel, Geräte, Kabel und der PC auf der Anbau-Werkbank sind wieder da.
+  - Server über die Interaktion ausbauen: Er landet im Inventar.
+  - Keine Skriptfehler in der Konsole.
+- Windows-Build gebaut.
+
+### Nicht getestet
+
+- Echte Tasten im Bau-Modus. [R], [F] und [Esc] habe ich nur im Code geprüft, nicht gedrückt: Die Play-Tests ersetzen den Tastendruck.
+- Ob die durchsichtige Bau-Vorschau im Windows-Build genauso aussieht wie im Editor.
+- Balancing der Server-Einnahmen über viele Spieltage. Ein „Basis“-Server hat sich rechnerisch nach etwa 9 Tagen bezahlt gemacht.
+- Ansonsten wie bei den Phasen davor: Start auf Windows, Gamepad, Ton, Optik auf echter Grafikkarte.
+
+
 ## Phase 2 – Wirtschaft (2026-12-20)
 
 ### Neu

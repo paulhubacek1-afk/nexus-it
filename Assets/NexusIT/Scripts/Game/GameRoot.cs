@@ -63,7 +63,7 @@ namespace NexusIT.Game
 
             if (NexusInput.Pause.WasPressedThisFrame())
             {
-                if (UiCapturesInput) return; // panels close themselves on Esc
+                if (UiCapturesInput || BuildModeController.Active) return; // panels and build mode close themselves on Esc
                 if (Shell == ShellState.Playing) SetShell(ShellState.Paused);
                 else if (Shell == ShellState.Paused) SetShell(ShellState.Playing);
             }

@@ -72,12 +72,13 @@ namespace NexusIT.EditorTools
             BuildScrapBin(garage);
             BuildProps(garage);
             BuildLights(garage);
+            var grid = BuildAnnex();
 
             var spawn = new GameObject("PlayerSpawn").transform;
             spawn.SetPositionAndRotation(new Vector3(0.2f, 0.02f, -0.6f), Quaternion.Euler(0, 105f, 0));
             var (player, head, hold, interactor) = BuildPlayer(spawn);
             BuildCameras(head);
-            BuildSystems(content, player, hold, spawn, interactor);
+            BuildSystems(content, player, hold, spawn, interactor, head, grid);
 
             var volume = new GameObject("Global Volume").AddComponent<Volume>();
             volume.isGlobal = true;
@@ -288,7 +289,21 @@ namespace NexusIT.EditorTools
             var wallPaint = M("WallPaint", Palette.WallRenovated, 0.15f);
             var wr = new List<Renderer>();
             void W(string n, Vector3 p, Vector3 s) => wr.Add(Prim.Box(walls.transform, n, p, s, wallGrime).GetComponent<Renderer>());
-            W("Back", new Vector3(0, 1.5f, -4.1f), new Vector3(6.4f, 3.2f, 0.2f));
+            // Back wall: solid until the annex is built, then with a door opening (x 0.4..1.6, up to 2.2 m)
+            var backSolid = Prim.Box(walls.transform, "Back", new Vector3(0, 1.5f, -4.1f), new Vector3(6.4f, 3.2f, 0.2f), wallGrime);
+            wr.Add(backSolid.GetComponent<Renderer>());
+            var bs = backSolid.AddComponent<GarageLevelVisual>();
+            bs.maxLevel = 2;
+            var backDoor = new GameObject("Back with door (Level 3)");
+            backDoor.transform.SetParent(walls.transform, false);
+            backDoor.AddComponent<GarageLevelVisual>().minLevel = 3;
+            wr.Add(Prim.Box(backDoor.transform, "Back_L", new Vector3(-1.4f, 1.5f, -4.1f), new Vector3(3.6f, 3.2f, 0.2f), wallGrime).GetComponent<Renderer>());
+            wr.Add(Prim.Box(backDoor.transform, "Back_R", new Vector3(2.4f, 1.5f, -4.1f), new Vector3(1.6f, 3.2f, 0.2f), wallGrime).GetComponent<Renderer>());
+            wr.Add(Prim.Box(backDoor.transform, "Back_Top", new Vector3(1.0f, 2.65f, -4.1f), new Vector3(1.2f, 0.9f, 0.2f), wallGrime).GetComponent<Renderer>());
+            var doorTrim = M("DoorFrame", Palette.MetalDark, 0.4f);
+            Prim.Box(backDoor.transform, "Frame_L", new Vector3(0.38f, 1.1f, -4.1f), new Vector3(0.05f, 2.2f, 0.24f), doorTrim, false);
+            Prim.Box(backDoor.transform, "Frame_R", new Vector3(1.62f, 1.1f, -4.1f), new Vector3(0.05f, 2.2f, 0.24f), doorTrim, false);
+            Prim.Box(backDoor.transform, "Frame_T", new Vector3(1.0f, 2.22f, -4.1f), new Vector3(1.29f, 0.05f, 0.24f), doorTrim, false);
             W("Right", new Vector3(3.1f, 1.5f, 0), new Vector3(0.2f, 3.2f, 8.4f));
             // Left wall with a window opening (z -1..1, y 1.2..2.1)
             W("Left_A", new Vector3(-3.1f, 1.5f, -2.6f), new Vector3(0.2f, 3.2f, 3.2f));
@@ -530,8 +545,126 @@ namespace NexusIT.EditorTools
             Prim.Box(nice.transform, "Rug", new Vector3(0.3f, 0.004f, -1.0f), new Vector3(2.2f, 0.008f, 1.6f), M("Rug", Palette.Accent * 0.35f, 0.05f), false);
             Prim.Cylinder(nice.transform, "Pot", new Vector3(-2.6f, 0.18f, -2.3f), new Vector3(0.3f, 0.18f, 0.3f), M("Pot", Palette.Warning * 0.6f, 0.2f));
             Prim.Sphere(nice.transform, "Plant", new Vector3(-2.6f, 0.6f, -2.3f), new Vector3(0.5f, 0.6f, 0.5f), M("Plant", new Color(0.3f, 0.48f, 0.3f), 0.2f));
-            Prim.Box(nice.transform, "Server Cabinet (coming soon)", new Vector3(-2.65f, 0.6f, 0.9f), new Vector3(0.5f, 1.2f, 0.6f), M("MetalDark", Palette.MetalDark, 0.4f));
-            Prim.Box(nice.transform, "Cabinet LEDs", new Vector3(-2.39f, 0.9f, 0.9f), new Vector3(0.01f, 0.4f, 0.3f), M("CabinetLeds", Palette.Accent * 0.5f, 0.5f, Palette.Accent * 1.5f), false);
+        }
+
+        // ------------------------------------------------------------------ annex (garage level 3)
+
+        static Material GhostMaterial()
+        {
+            string path = MatDir + "/NX_Ghost.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            // Transparent surface; the variant is kept in builds because this asset references it.
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 0f);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.EnableKeyword("_EMISSION");
+            m.renderQueue = (int)RenderQueue.Transparent;
+            m.SetColor("_BaseColor", new Color(Palette.Money.r, Palette.Money.g, Palette.Money.b, 0.35f));
+            m.SetColor("_EmissionColor", Palette.Money * 0.6f);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>Office and server room behind the garage: 6 x 5 m on the AnnexGrid. Returns the build-mode grid overlay.</summary>
+        static GameObject BuildAnnex()
+        {
+            var annex = new GameObject("Annex (Level 3)");
+            annex.AddComponent<GarageLevelVisual>().minLevel = 3;
+            var t = annex.transform;
+            float z0 = AnnexGrid.OriginZ, depth = Balance.AnnexCellsZ * AnnexGrid.Cell, zc = z0 - depth / 2f;
+            var wall = M("WallPaint", Palette.WallRenovated, 0.15f);
+            var floorMat = M("OfficeFloor", new Color(0.36f, 0.38f, 0.4f), 0.35f);
+            var seam = M("FloorSeam", new Color(0.27f, 0.29f, 0.31f), 0.3f);
+            Prim.Box(t, "Floor", new Vector3(0, -0.05f, zc), new Vector3(6.4f, 0.1f, depth + 0.1f), floorMat);
+            Prim.Box(t, "Ceiling", new Vector3(0, 3.05f, zc), new Vector3(6.4f, 0.1f, depth + 0.1f), M("Ceiling", Palette.Wall * 0.8f, 0.05f));
+            for (int x = 1; x < Balance.AnnexCellsX; x++)
+                Prim.Box(t, "SeamX", new Vector3(AnnexGrid.OriginX + x, 0.001f, zc), new Vector3(0.01f, 0.002f, depth), seam, false);
+            for (int z = 1; z < Balance.AnnexCellsZ; z++)
+                Prim.Box(t, "SeamZ", new Vector3(0, 0.001f, z0 - z), new Vector3(6f, 0.002f, 0.01f), seam, false);
+            Prim.Box(t, "Wall_Back", new Vector3(0, 1.5f, z0 - depth - 0.1f), new Vector3(6.4f, 3.2f, 0.2f), wall);
+            Prim.Box(t, "Wall_Left", new Vector3(-3.1f, 1.5f, zc), new Vector3(0.2f, 3.2f, depth + 0.2f), wall);
+            Prim.Box(t, "Wall_Right", new Vector3(3.1f, 1.5f, zc), new Vector3(0.2f, 3.2f, depth + 0.2f), wall);
+            var trim = M("Trim", Palette.Shadow, 0.2f);
+            Prim.Box(t, "Base_Back", new Vector3(0, 0.06f, z0 - depth + 0.01f), new Vector3(6.0f, 0.12f, 0.03f), trim, false);
+            Prim.Box(t, "Base_Left", new Vector3(-2.99f, 0.06f, zc), new Vector3(0.03f, 0.12f, depth), trim, false);
+            Prim.Box(t, "Base_Right", new Vector3(2.99f, 0.06f, zc), new Vector3(0.03f, 0.12f, depth), trim, false);
+            // Walkway markings in front of the door (cells that stay free)
+            var hazard = M("Walkway", Palette.Warning * 0.8f, 0.3f);
+            for (int x = 0; x < Balance.AnnexCellsX; x++)
+            for (int z = 0; z < Balance.AnnexCellsZ; z++)
+            {
+                if (!Balance.AnnexCellBlocked(x, z)) continue;
+                var c = AnnexGrid.CellCenter(x, z);
+                Prim.Box(t, "WalkwayL", c + new Vector3(-0.47f, 0.002f, 0), new Vector3(0.04f, 0.003f, 0.96f), hazard, false);
+                Prim.Box(t, "WalkwayR", c + new Vector3(0.47f, 0.002f, 0), new Vector3(0.04f, 0.003f, 0.96f), hazard, false);
+            }
+            Sign(t, "BÜRO & SERVER", new Vector3(1.0f, 2.5f, -3.99f), Quaternion.Euler(0, 180, 0), 0.7f, Palette.Accent);
+
+            // Lights: two LED panels
+            foreach (var z in new[] { z0 - 1.3f, z0 - 3.7f })
+            {
+                var panel = Prim.Box(t, "Panel", new Vector3(0, 2.96f, z), new Vector3(1.2f, 0.04f, 0.6f), M("LedPanel", Palette.Led, 0.6f, Palette.Led * 3f), false);
+                panel.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+                var l = new GameObject("Annex Light").AddComponent<Light>();
+                l.transform.SetParent(t, false);
+                l.transform.localPosition = new Vector3(0, 2.8f, z);
+                l.type = LightType.Point;
+                l.color = Palette.Led;
+                l.range = 7f;
+                l.intensity = 2.2f;
+                l.shadows = z > z0 - 2f ? LightShadows.Soft : LightShadows.None;
+            }
+
+            // Fiber router on the left wall, ports facing into the room (+x)
+            var router = new GameObject("Fiber Router");
+            router.transform.SetParent(t, false);
+            router.transform.SetPositionAndRotation(new Vector3(-2.97f, 1.35f, z0 - 1.0f), Quaternion.Euler(0, 90, 0));
+            var rt = router.transform;
+            Prim.Box(rt, "Body", new Vector3(0, 0, 0.03f), new Vector3(0.42f, 0.2f, 0.06f), M("RouterBody", new Color(0.92f, 0.92f, 0.9f), 0.5f));
+            Prim.Box(rt, "Led", new Vector3(-0.17f, 0.065f, 0.061f), new Vector3(0.015f, 0.015f, 0.004f), M("LedGreen", Palette.Money, 0.5f, Palette.Money * 2.5f), false);
+            Prim.Cylinder(rt, "Fiber", new Vector3(0.23f, 0.35f, 0.03f), new Vector3(0.012f, 0.35f, 0.012f), M("FiberYellow", new Color(0.95f, 0.8f, 0.2f), 0.4f), false);
+            WorldText(rt, "Label", "GLASFASER", new Vector3(0.0f, 0.065f, 0.061f), Quaternion.Euler(0, 180, 0), new Vector2(0.3f, 0.04f), 0.25f, Palette.Shadow);
+            router.AddComponent<RouterView>();
+            for (int p = 0; p < Balance.RouterPorts; p++)
+            {
+                var port = PortView.Create(rt, Simulation.RouterDeviceId, p, new Vector3(0.12f - p * 0.075f, -0.035f, 0.06f));
+                // Scene objects need material assets, not the runtime cache.
+                foreach (var r in port.GetComponentsInChildren<Renderer>()) r.sharedMaterial = M("PortSocket", new Color(0.08f, 0.09f, 0.1f), 0.3f);
+            }
+
+            // Fuse box for the server circuit
+            var fuse = new GameObject("Fuse Box");
+            fuse.transform.SetParent(t, false);
+            fuse.transform.SetPositionAndRotation(new Vector3(-2.96f, 1.45f, z0 - 2.2f), Quaternion.Euler(0, 90, 0));
+            var ft = fuse.transform;
+            Prim.Box(ft, "Box", new Vector3(0, 0, 0.05f), new Vector3(0.36f, 0.48f, 0.1f), M("FuseGrey", new Color(0.75f, 0.76f, 0.74f), 0.3f));
+            Prim.Box(ft, "Breaker", new Vector3(0, 0.04f, 0.105f), new Vector3(0.06f, 0.12f, 0.02f), M("Breaker", Palette.Shadow, 0.3f), false);
+            var lamp = Prim.Box(ft, "Lamp", new Vector3(0.11f, 0.16f, 0.102f), new Vector3(0.03f, 0.03f, 0.01f), M("LedGreen", Palette.Money, 0.5f, Palette.Money * 2.5f), false);
+            Prim.Box(ft, "Warn", new Vector3(0, -0.15f, 0.101f), new Vector3(0.12f, 0.1f, 0.002f), M("WarnYellow", new Color(0.95f, 0.8f, 0.2f), 0.3f), false);
+            var fb = fuse.AddComponent<FuseBoxView>();
+            fb.lamp = lamp.GetComponent<Renderer>();
+
+            // Build-mode grid overlay (switched on only while placing furniture)
+            var grid = new GameObject("Build Grid");
+            grid.transform.SetParent(t, false);
+            var line = M("GridLine", Palette.Accent * 0.5f, 0.3f, Palette.Accent * 0.7f);
+            for (int x = 0; x <= Balance.AnnexCellsX; x++)
+                Prim.Box(grid.transform, "GX", new Vector3(AnnexGrid.OriginX + x, 0.004f, zc), new Vector3(0.012f, 0.004f, depth), line, false)
+                    .GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            for (int z = 0; z <= Balance.AnnexCellsZ; z++)
+                Prim.Box(grid.transform, "GZ", new Vector3(0, 0.004f, z0 - z), new Vector3(6f, 0.004f, 0.012f), line, false)
+                    .GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            grid.SetActive(false);
+            return grid;
         }
 
         // ------------------------------------------------------------------ player, cameras, systems
@@ -600,7 +733,8 @@ namespace NexusIT.EditorTools
             dir.playerCamera = fpCam;
         }
 
-        static void BuildSystems(ContentDatabaseAsset content, FirstPersonController fp, Transform hold, Transform spawn, PlayerInteractor interactor)
+        static void BuildSystems(ContentDatabaseAsset content, FirstPersonController fp, Transform hold, Transform spawn, PlayerInteractor interactor,
+            Transform head, GameObject grid)
         {
             var sys = new GameObject("Systems");
             var root = sys.AddComponent<GameRoot>();
@@ -609,6 +743,13 @@ namespace NexusIT.EditorTools
             var world = sys.AddComponent<WorldController>();
             world.Configure(_baseLit, hold, fp, spawn);
             EditorUtility.SetDirty(world);
+            sys.AddComponent<FacilityController>();
+            var cables = sys.AddComponent<CableController>();
+            cables.Configure(hold, interactor);
+            EditorUtility.SetDirty(cables);
+            var build = sys.AddComponent<BuildModeController>();
+            build.Configure(head, GhostMaterial(), grid);
+            EditorUtility.SetDirty(build);
 
             var ui = new GameObject("UI");
             var hud = ui.AddComponent<Hud>();

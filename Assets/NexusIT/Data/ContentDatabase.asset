@@ -183,3 +183,50 @@ MonoBehaviour:
     - Tischlerei Eder
     - Student Leitner
     - Oma Fuchs
+    furniture:
+    - id: furn_workbench
+      name: Werkbank
+      kind: 0
+      sizeX: 2
+      sizeZ: 1
+      priceCents: 60000
+      minLevel: 3
+      description: "Ein weiterer Reparaturplatz mit Diagnose-Monitor. Mehr Werkb\xE4nke
+        = mehr Ger\xE4te gleichzeitig."
+    - id: furn_rack
+      name: "Server-Rack (4 Einsch\xFCbe)"
+      kind: 1
+      sizeX: 1
+      sizeZ: 1
+      priceCents: 45000
+      minLevel: 3
+      description: Nimmt bis zu vier Switches oder Server auf.
+    devices:
+    - id: dev_switch8
+      name: Switch 8-Port
+      kind: 0
+      ports: 8
+      watts: 15
+      priceCents: 12000
+      incomeCentsPerHour: 0
+      minLevel: 3
+      description: Verteilt den Internetanschluss auf mehrere Server.
+    - id: dev_srv_basic
+      name: Server 1HE 'Basis'
+      kind: 1
+      ports: 1
+      watts: 220
+      priceCents: 90000
+      incomeCentsPerHour: 450
+      minLevel: 3
+      description: "Webhosting f\xFCr kleine Firmen. Zahlt nur, solange er online
+        ist."
+    - id: dev_srv_pro
+      name: Server 2HE 'Pro'
+      kind: 1
+      ports: 1
+      watts: 480
+      priceCents: 240000
+      incomeCentsPerHour: 1100
+      minLevel: 5
+      description: "Mehr Leistung f\xFCr Online-Shops. Braucht viel Strom."

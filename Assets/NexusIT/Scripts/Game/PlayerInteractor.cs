@@ -24,7 +24,7 @@ namespace NexusIT.Game
         void Update()
         {
             var root = GameRoot.Instance;
-            bool active = root != null && root.Shell == ShellState.Playing && !root.UiCapturesInput;
+            bool active = root != null && root.Shell == ShellState.Playing && !root.UiCapturesInput && !BuildModeController.Active;
             Current = active ? FindTarget() : null;
             Options.Clear();
             if (Current != null) Current.GetOptions(Options);
