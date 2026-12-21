@@ -24,6 +24,9 @@ namespace NexusIT.Game
             public Vector3 target;
             public float yaw;
             public bool placed;
+            public HumanRig rig;
+            public float phase, walk;
+            public Vector3 lastPos;
         }
 
         readonly Dictionary<int, Avatar> _avatars = new Dictionary<int, Avatar>();
@@ -86,11 +89,19 @@ namespace NexusIT.Game
             // Smooth between the 10 Hz updates; the name plate always faces the camera.
             var cam = Camera.main;
             float k = 1f - Mathf.Exp(-Time.unscaledDeltaTime * 14f);
-            foreach (var a in _avatars.Values)
+            float dt = Mathf.Max(1e-4f, Time.unscaledDeltaTime);
+            foreach (var pair in _avatars)
             {
+                var a = pair.Value;
                 if (!a.placed) continue;
                 a.root.position = Vector3.Lerp(a.root.position, a.target, k);
                 a.root.rotation = Quaternion.Slerp(a.root.rotation, Quaternion.Euler(0f, a.yaw, 0f), k);
+                // Walk cycle from the actual movement; arms forward while carrying a device.
+                var flat = a.root.position - a.lastPos; flat.y = 0f;
+                a.lastPos = a.root.position;
+                a.walk = Mathf.MoveTowards(a.walk, Mathf.Clamp01(flat.magnitude / dt / 1.6f), dt * 4f);
+                a.phase += dt * Mathf.Lerp(6f, 10f, a.walk) * (a.walk > 0.02f ? 1f : 0f);
+                a.rig.Pose(a.phase, a.walk, Carrying(root, pair.Key), dt);
                 if (cam != null) a.label.transform.rotation = Quaternion.LookRotation(a.label.transform.position - cam.transform.position);
             }
         }
@@ -100,15 +111,17 @@ namespace NexusIT.Game
             var color = ColorOf(id);
             var go = new GameObject($"NetAvatar {id}");
             var t = go.transform;
-            var suit = Mats.Get(Palette.Metal, 0.35f);
-            var trim = Mats.Get(color * 0.5f, color * 1.4f, 0.4f);
-            Prim.Cylinder(t, "Body", new Vector3(0, 0.68f, 0), new Vector3(0.46f, 0.66f, 0.3f), suit, false);
-            Prim.Box(t, "Stripe", new Vector3(0, 1.1f, 0.152f), new Vector3(0.32f, 0.05f, 0.01f), trim, false);
-            Prim.Box(t, "Belt", new Vector3(0, 0.62f, 0), new Vector3(0.47f, 0.05f, 0.31f), trim, false);
-            Prim.Sphere(t, "Head", new Vector3(0, 1.5f, 0), new Vector3(0.28f, 0.3f, 0.28f), Mats.Get(Palette.Beige, 0.3f), false);
-            Prim.Box(t, "Visor", new Vector3(0, 1.53f, 0.12f), new Vector3(0.22f, 0.07f, 0.06f), trim, false);
-            Prim.Box(t, "ArmL", new Vector3(-0.27f, 0.95f, 0.12f), new Vector3(0.08f, 0.08f, 0.38f), suit, false);
-            Prim.Box(t, "ArmR", new Vector3(0.27f, 0.95f, 0.12f), new Vector3(0.08f, 0.08f, 0.38f), suit, false);
+            // A technician in a work jacket in the player's colour, with a matching cap – easy to tell apart.
+            var rig = HumanModel.Build(t, new HumanLook
+            {
+                skin = HumanModel.SkinColors[(id * 3 + 1) % HumanModel.SkinColors.Length],
+                hair = HumanModel.HairColors[(id * 2) % HumanModel.HairColors.Length],
+                shirt = Color.Lerp(color, new Color(0.15f, 0.17f, 0.2f), 0.35f),
+                pants = new Color(0.2f, 0.22f, 0.27f),
+                shoes = new Color(0.12f, 0.1f, 0.09f),
+                hairStyle = 3,
+                accent = color,
+            });
             var hand = new GameObject("Hand").transform;
             hand.SetParent(t, false);
             hand.localPosition = new Vector3(0, 0.95f, 0.45f);
@@ -126,7 +139,14 @@ namespace NexusIT.Game
             label.outlineWidth = 0.2f;
             label.outlineColor = Palette.Shadow;
             go.SetActive(false);
-            return new Avatar { root = t, hand = hand, label = label };
+            return new Avatar { root = t, hand = hand, label = label, rig = rig };
+        }
+
+        static bool Carrying(GameRoot root, int playerId)
+        {
+            foreach (var pc in root.Sim.State.computers)
+                if (pc.area == SpotArea.Carried && pc.carriedBy == playerId) return true;
+            return false;
         }
 
         void Clear()

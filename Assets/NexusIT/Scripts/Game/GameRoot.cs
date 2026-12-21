@@ -251,6 +251,7 @@ namespace NexusIT.Game
                 return false;
             }
             Host.Info += msg => Notify(msg, Tone.Neutral);
+            OnlineReach.Start(port); // asks the router (UPnP) in the background to forward the port
             Mode = NetMode.Host;
             NetChanged?.Invoke();
             Autosave();
@@ -262,6 +263,7 @@ namespace NexusIT.Game
             if (Host == null) return;
             Host.Dispose();
             Host = null;
+            OnlineReach.Stop();
             if (Mode == NetMode.Host) Mode = NetMode.Offline;
             NetChanged?.Invoke();
         }
@@ -270,7 +272,7 @@ namespace NexusIT.Game
         public bool JoinOnline(string address, string playerName, out string error)
         {
             error = null;
-            if (!NetClient.ParseAddress(address, out var hostName, out var port)) { error = "Adresse ungültig. Beispiel: 192.168.0.20:7777"; return false; }
+            if (!NetClient.ParseAddress(address, out var hostName, out var port)) { error = "Adresse ungültig. Beispiel: 192.168.0.20:7777 oder ein Einladungscode NX-…"; return false; }
             if (Client != null) LeaveOnline(null, toTitle: false);
             StopHosting();
             LastNetMessage = null;

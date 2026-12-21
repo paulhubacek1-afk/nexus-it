@@ -15,6 +15,7 @@ namespace NexusIT.Game
         public int employeeId;
 
         Transform _body, _head, _armL, _armR, _legL, _legR;
+        HumanRig _rig;
         TextMeshPro _tag;
         readonly List<Vector3> _path = new List<Vector3>();
         Vector3 _standPos, _standDir;
@@ -23,8 +24,6 @@ namespace NexusIT.Game
         float _phase, _seed;
         string _lastTag;
 
-        static readonly Color[] Hair = { new Color(0.12f, 0.09f, 0.07f), new Color(0.45f, 0.3f, 0.15f), new Color(0.8f, 0.65f, 0.35f), new Color(0.2f, 0.2f, 0.22f), new Color(0.55f, 0.2f, 0.1f) };
-        static readonly Color[] Skin = { new Color(0.96f, 0.8f, 0.68f), new Color(0.85f, 0.65f, 0.5f), new Color(0.62f, 0.44f, 0.32f), new Color(0.42f, 0.29f, 0.2f) };
 
         public static readonly Vector3 DoorPoint = new Vector3(0.2f, 0f, 3.5f);
 
@@ -42,32 +41,22 @@ namespace NexusIT.Game
         void Build(EmployeeState e)
         {
             _seed = e.id * 0.731f;
-            var shirt = e.role == EmployeeRole.ServerAdmin ? Mats.Get(new Color(0.18f, 0.2f, 0.24f), 0.2f) : Mats.Get(Palette.Accent * 0.75f, 0.25f);
-            var pants = Mats.Get(new Color(0.16f, 0.18f, 0.24f), 0.2f);
-            var skin = Mats.Get(Skin[e.id % Skin.Length], 0.3f);
-            var hair = Mats.Get(Hair[(e.id / 3) % Hair.Length], 0.2f);
-            var shoes = Mats.Get(new Color(0.1f, 0.1f, 0.1f), 0.3f);
-
-            _body = new GameObject("Body").transform;
-            _body.SetParent(transform, false);
-            Prim.Box(_body, "Torso", new Vector3(0, 1.22f, 0), new Vector3(0.42f, 0.56f, 0.24f), shirt, false);
-            Prim.Box(_body, "Collar", new Vector3(0, 1.5f, 0.02f), new Vector3(0.2f, 0.03f, 0.2f), shirt, false);
-            if (e.role == EmployeeRole.Technician)
-                Prim.Box(_body, "Logo", new Vector3(-0.1f, 1.36f, 0.121f), new Vector3(0.08f, 0.04f, 0.004f), Mats.Get(Palette.Text, Palette.Accent * 0.4f, 0.4f), false);
-            else
-                Prim.Box(_body, "Badge", new Vector3(0.11f, 1.33f, 0.121f), new Vector3(0.06f, 0.08f, 0.004f), Mats.Get(Palette.Text, 0.4f), false);
-
-            _head = Pivot(_body, "Head", new Vector3(0, 1.56f, 0));
-            Prim.Box(_head, "Neck", new Vector3(0, 0.03f, 0), new Vector3(0.09f, 0.08f, 0.09f), skin, false);
-            Prim.Sphere(_head, "Face", new Vector3(0, 0.17f, 0), new Vector3(0.22f, 0.25f, 0.22f), skin);
-            Prim.Sphere(_head, "Hair", new Vector3(0, 0.23f, -0.02f), new Vector3(0.235f, 0.18f, 0.235f), hair);
-            Prim.Box(_head, "EyeL", new Vector3(-0.045f, 0.18f, 0.105f), new Vector3(0.025f, 0.025f, 0.01f), shoes, false);
-            Prim.Box(_head, "EyeR", new Vector3(0.045f, 0.18f, 0.105f), new Vector3(0.025f, 0.025f, 0.01f), shoes, false);
-
-            _armL = Limb(_body, "ArmL", new Vector3(-0.27f, 1.46f, 0), 0.56f, 0.09f, shirt, skin);
-            _armR = Limb(_body, "ArmR", new Vector3(0.27f, 1.46f, 0), 0.56f, 0.09f, shirt, skin);
-            _legL = Limb(transform, "LegL", new Vector3(-0.1f, 0.94f, 0), 0.92f, 0.13f, pants, shoes);
-            _legR = Limb(transform, "LegR", new Vector3(0.1f, 0.94f, 0), 0.92f, 0.13f, pants, shoes);
+            var look = new HumanLook
+            {
+                skin = HumanModel.SkinColors[e.id % HumanModel.SkinColors.Length],
+                hair = HumanModel.HairColors[(e.id / 3) % HumanModel.HairColors.Length],
+                shirt = e.role == EmployeeRole.ServerAdmin ? new Color(0.18f, 0.2f, 0.24f)
+                      : e.role == EmployeeRole.Technician ? Palette.Accent * 0.75f : new Color(0.32f, 0.36f, 0.42f),
+                pants = new Color(0.16f, 0.18f, 0.24f),
+                shoes = new Color(0.1f, 0.1f, 0.1f),
+                hairStyle = (e.id * 7 + 3) % 3,
+                accent = e.role == EmployeeRole.Technician ? Palette.Accent : (Color?)null,
+            };
+            _rig = HumanModel.Build(transform, look);
+            _body = _rig.body; _head = _rig.head;
+            _armL = _rig.armL; _armR = _rig.armR; _legL = _rig.legL; _legR = _rig.legR;
+            if (e.role != EmployeeRole.Technician)
+                Prim.Box(_body, "Badge", new Vector3(0.1f, 1.36f, 0.118f), new Vector3(0.05f, 0.07f, 0.004f), Mats.Get(Palette.Text, 0.4f), false);
 
             var tagGo = new GameObject("NameTag");
             tagGo.transform.SetParent(transform, false);
@@ -80,25 +69,6 @@ namespace NexusIT.Game
             _tag.color = Palette.Text;
             _tag.outlineWidth = 0.2f;
             _tag.outlineColor = Palette.Shadow;
-        }
-
-        static Transform Pivot(Transform parent, string name, Vector3 pos)
-        {
-            var t = new GameObject(name).transform;
-            t.SetParent(parent, false);
-            t.localPosition = pos;
-            return t;
-        }
-
-        /// <summary>An arm or leg hanging down from a pivot (shoulder or hip), with a hand or shoe at the end.</summary>
-        static Transform Limb(Transform parent, string name, Vector3 pivot, float length, float thickness, Material upper, Material end)
-        {
-            var p = Pivot(parent, name, pivot);
-            Prim.Box(p, "Upper", new Vector3(0, -length * 0.45f, 0), new Vector3(thickness, length * 0.9f, thickness), upper, false);
-            bool leg = name.StartsWith("Leg");
-            Prim.Box(p, "End", leg ? new Vector3(0, -length + 0.03f, 0.04f) : new Vector3(0, -length + 0.02f, 0),
-                leg ? new Vector3(thickness + 0.01f, 0.06f, 0.22f) : new Vector3(thickness * 0.9f, 0.1f, thickness * 0.9f), end, false);
-            return p;
         }
 
         void SetVisible(bool on)
@@ -192,7 +162,7 @@ namespace NexusIT.Game
             _phase += dt;
             float t = _phase + _seed;
             Quaternion armL, armR, legL, legR, head;
-            float bob = 0f;
+            float bob = 0f, elbow = -10f, kneeL = 3f, kneeR = 3f;
             if (walking)
             {
                 float s = Mathf.Sin(t * 9f);
@@ -202,6 +172,9 @@ namespace NexusIT.Game
                 armR = Quaternion.Euler(s * 22f, 0, -4f);
                 head = Quaternion.identity;
                 bob = Mathf.Abs(Mathf.Cos(t * 9f)) * 0.04f;
+                elbow = -18f;
+                kneeL = 4f + Mathf.Max(0f, -s) * 50f;
+                kneeR = 4f + Mathf.Max(0f, s) * 50f;
             }
             else
             {
@@ -213,6 +186,7 @@ namespace NexusIT.Game
                         armL = Quaternion.Euler(-62f + Mathf.Sin(t * 7f) * 6f, 0, 8f);
                         armR = Quaternion.Euler(-70f + Mathf.Sin(t * 11f + 1f) * 12f, 0, -10f + Mathf.Sin(t * 5f) * 6f);
                         head = Quaternion.Euler(24f + Mathf.Sin(t * 0.7f) * 4f, Mathf.Sin(t * 0.45f) * 14f, 0);
+                        elbow = -35f + Mathf.Sin(t * 9f) * 10f;
                         bob = Mathf.Sin(t * 2.2f) * 0.006f;
                         break;
                     case EmployeeStatus.Resting:
@@ -226,6 +200,7 @@ namespace NexusIT.Game
                         // Arms crossed, shaking the head.
                         armL = Quaternion.Euler(-80f, 35f, 20f);
                         armR = Quaternion.Euler(-80f, -35f, -20f);
+                        elbow = -95f;
                         head = Quaternion.Euler(6f, Mathf.Sin(t * 5f) * 18f * Mathf.Clamp01(Mathf.Sin(t * 0.8f) * 3f), 0);
                         break;
                     default:
@@ -242,6 +217,11 @@ namespace NexusIT.Game
             _legL.localRotation = Quaternion.Slerp(_legL.localRotation, legL, k);
             _legR.localRotation = Quaternion.Slerp(_legR.localRotation, legR, k);
             _head.localRotation = Quaternion.Slerp(_head.localRotation, head, k);
+            var el = Quaternion.Euler(elbow, 0, 0);
+            _rig.elbowL.localRotation = Quaternion.Slerp(_rig.elbowL.localRotation, el, k);
+            _rig.elbowR.localRotation = Quaternion.Slerp(_rig.elbowR.localRotation, el, k);
+            _rig.kneeL.localRotation = Quaternion.Slerp(_rig.kneeL.localRotation, Quaternion.Euler(kneeL, 0, 0), k);
+            _rig.kneeR.localRotation = Quaternion.Slerp(_rig.kneeR.localRotation, Quaternion.Euler(kneeR, 0, 0), k);
             _body.localPosition = new Vector3(0, bob, 0);
         }
 

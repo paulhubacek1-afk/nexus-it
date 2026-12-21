@@ -110,6 +110,7 @@ namespace NexusIT.EditorTools
             m.SetColor("_BaseColor", Palette.Metal);
             m.EnableKeyword("_EMISSION");
             m.SetColor("_EmissionColor", Color.black);
+            TextureForge.Apply(m, "BaseLit"); // runtime materials (computers, parts, staff) are clones: fine plastic grain
             EditorUtility.SetDirty(m);
             return m;
         }
@@ -138,6 +139,7 @@ namespace NexusIT.EditorTools
                 m.DisableKeyword("_EMISSION");
                 m.SetColor("_EmissionColor", Color.black);
             }
+            TextureForge.Apply(m, name);
             EditorUtility.SetDirty(m);
             MatCache[name] = m;
             return m;

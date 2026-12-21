@@ -16,6 +16,8 @@ namespace NexusIT.Game
         RectTransform _title, _pause, _slots, _settings, _ended, _newGame, _connect, _keys;
         RectTransform _keyList;
         TextMeshProUGUI _keyNote;
+        Button _copyBtn;
+        LayoutElement _onlineStatusSize;
         TMP_InputField _nameInput, _addressInput;
         TextMeshProUGUI _connectStatus, _onlineStatus, _titleNote;
         Button _onlineBtn, _saveBtn, _loadBtn, _menuBtn;
@@ -76,7 +78,7 @@ namespace NexusIT.Game
             UiKit.Button(buttons, "NEXUS CONNECT", OpenConnect, 380, 58);
             UiKit.Button(buttons, "Einstellungen", () => OpenSettings(_title), 380, 58);
             UiKit.Button(buttons, "Beenden", Quit, 380, 58);
-            _prompt = UiKit.Label(_title, "Version", "Prototyp · Phase 11 · Feinschliff", 16, Palette.TextDim, TextAlignmentOptions.Center);
+            _prompt = UiKit.Label(_title, "Version", "Prototyp · Phase 12 · Modelle & Online", 16, Palette.TextDim, TextAlignmentOptions.Center);
             _prompt.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(800, 30));
 
             // ---------------- New game: company name
@@ -95,13 +97,13 @@ namespace NexusIT.Game
             _connect = Screen(root, "Connect", 0.8f);
             var cBox = Box(_connect, new Vector2(820, 700), "NEXUS CONNECT");
             var cHint = UiKit.Label(cBox, "Hint",
-                "Koop mit bis zu 4 Spielern in derselben Firma. Beitreten: Adresse des Hosts eingeben (z. B. 192.168.0.20:7777).\n" +
+                "Koop mit bis zu 4 Spielern in derselben Firma. Beitreten: Einladungscode (NX-…) oder Adresse des Hosts eingeben (z. B. 192.168.0.20:7777).\n" +
                 "Hosten: eigenes Spiel starten oder laden, dann im Pausemenü „Online öffnen“.", 19, Palette.TextDim);
             UiKit.Size(cHint, -1, 84);
             UiKit.Size(UiKit.Label(cBox, "NameL", "Dein Name", 18, Palette.Text), -1, 24);
             _nameInput = Input(cBox, PlayerPrefs.GetString("nx_name", "Techniker"));
             _nameInput.characterLimit = NetProtocol.MaxNameLength;
-            UiKit.Size(UiKit.Label(cBox, "AddrL", "Adresse des Hosts", 18, Palette.Text), -1, 24);
+            UiKit.Size(UiKit.Label(cBox, "AddrL", "Einladungscode oder Adresse des Hosts", 18, Palette.Text), -1, 24);
             _addressInput = Input(cBox, PlayerPrefs.GetString("nx_addr", "127.0.0.1:" + NetProtocol.DefaultPort));
             _addressInput.characterLimit = 64;
             _connectStatus = UiKit.Label(cBox, "Status", "", 19, Palette.Accent, TextAlignmentOptions.Center);
@@ -112,7 +114,8 @@ namespace NexusIT.Game
             UiKit.Button(cRow, "Zurück", () => { if (GameRoot.Instance.IsClient) GameRoot.Instance.LeaveOnline(null, toTitle: false); Show(_title); }, 220);
             UiKit.Button(cRow, "Beitreten", Join, 300, 56, accent: true);
             var cNote = UiKit.Label(cBox, "Note",
-                "Direkte Verbindung, kein Online-Dienst: im eigenen Netzwerk sofort, übers Internet nur mit Portfreigabe oder VPN. " +
+                "Direkte Verbindung, kein Online-Dienst. Übers Internet öffnet das Spiel den Port per UPnP am Router; geht das nicht, " +
+                "nutzt ein gemeinsames VPN (Tailscale, ZeroTier, Radmin VPN) und dessen Adresse. " +
                 "Der Host entscheidet über alles – spiele nur mit Leuten, denen du vertraust.", 16, Palette.TextDim);
             UiKit.Size(cNote, -1, 60);
 
@@ -125,8 +128,10 @@ namespace NexusIT.Game
             _onlineBtn = UiKit.Button(pBox, "Online öffnen", ToggleHosting, 380, 56);
             UiKit.Button(pBox, "Einstellungen", () => OpenSettings(_pause), 380, 56);
             _menuBtn = UiKit.Button(pBox, "Hauptmenü", () => FadeThen(() => GameRoot.Instance.QuitToTitle()), 380, 56);
+            _copyBtn = UiKit.Button(pBox, "Einladungscode kopieren", CopyInvite, 380, 48);
+            _copyBtn.GetComponentInChildren<TextMeshProUGUI>().fontSize = 20;
             _onlineStatus = UiKit.Label(pBox, "Online", "", 17, Palette.TextDim, TextAlignmentOptions.Center);
-            UiKit.Size(_onlineStatus, -1, 70);
+            _onlineStatusSize = UiKit.Size(_onlineStatus, -1, 70);
 
             // ---------------- Slots
             _slots = Screen(root, "Slots", 0.8f);
@@ -404,7 +409,7 @@ namespace NexusIT.Game
             _saveBtn.gameObject.SetActive(!client);
             _loadBtn.gameObject.SetActive(!client);
             _onlineBtn.gameObject.SetActive(!client);
-            _pauseBox.sizeDelta = new Vector2(520, client ? 430 : 640);
+            _copyBtn.gameObject.SetActive(root.Host != null);
             UiKit.SetButtonLabel(_menuBtn, client ? "Verbindung trennen" : "Hauptmenü");
             UiKit.SetButtonLabel(_onlineBtn, root.Host != null ? "Online schließen" : "Online öffnen");
             string players = "";
@@ -418,9 +423,24 @@ namespace NexusIT.Game
             if (client)
                 _onlineStatus.text = $"Online als Gast · die Zeit läuft weiter · Speichern macht der Host{players}";
             else if (root.Host != null)
-                _onlineStatus.text = $"<color={Palette.Rich(Palette.Accent)}>Online · Port {root.Host.Port} · {LocalAddresses()}</color> · Zeit läuft weiter{players}";
+                _onlineStatus.text = $"<color={Palette.Rich(Palette.Accent)}>Online · die Zeit läuft weiter</color>{players}\n" +
+                                     OnlineReach.Summary(Palette.Rich(Palette.TextDim), Palette.Rich(Palette.Money), Palette.Rich(Palette.Warning));
             else
-                _onlineStatus.text = "Offline · „Online öffnen“ lässt bis zu 3 Mitspieler beitreten.";
+                _onlineStatus.text = "Offline · „Online öffnen“ lässt bis zu 3 Mitspieler beitreten – im Heimnetz, per VPN oder übers Internet.";
+            float width = root.Host != null ? 980 : 520;
+            float h = _onlineStatus.GetPreferredValues(_onlineStatus.text, width - 64, 0).y + 8;
+            _onlineStatusSize.preferredHeight = h;
+            int buttons = client ? 3 : root.Host != null ? 7 : 6;
+            _pauseBox.sizeDelta = new Vector2(width, 32 + 52 + 14 + buttons * (56 + 14) + h + 40);
+        }
+
+        void CopyInvite()
+        {
+            string code = OnlineReach.InviteCodeText();
+            if (code == null) { Sfx.Play(SfxId.Error); return; }
+            GUIUtility.systemCopyBuffer = code;
+            Sfx.Play(SfxId.Confirm);
+            GameRoot.Instance.Notify($"Einladungscode {code} kopiert – schick ihn deinen Mitspielern.", Tone.Good);
         }
 
         static string _addresses;

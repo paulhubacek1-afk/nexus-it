@@ -49,7 +49,7 @@ namespace NexusIT.Game
             _shellColliders.Add(Prim.Box(t, "Front", new Vector3(0, h / 2, d / 2 - th / 2), new Vector3(w, h, th), shell).GetComponent<Collider>());
             _shellColliders.Add(Prim.Box(t, "Back", new Vector3(0, h / 2, -d / 2 + th / 2), new Vector3(w, h, th), Mats.Get(Palette.MetalDark)).GetComponent<Collider>());
             Prim.Box(t, "FrontTrim", new Vector3(0, h * 0.62f, d / 2 + 0.001f), new Vector3(w * 0.8f, 0.006f, 0.004f), trim, false);
-            Prim.Box(t, "DriveBay", new Vector3(0, h * 0.8f, d / 2 + 0.001f), new Vector3(w * 0.7f, 0.04f, 0.004f), Mats.Get(Palette.Shadow), false);
+            BuildDetails(t, w, h, d, gamer, shell, trim);
             Prim.Box(t, "Board", new Vector3(-w / 2 + th + 0.004f, h * 0.52f, -0.02f), new Vector3(0.006f, 0.36f, 0.36f), board, false);
             for (int i = 0; i < 4; i++)
                 Prim.Box(t, "Foot", new Vector3((i % 2 == 0 ? -1 : 1) * (w / 2 - 0.02f), -0.006f, (i < 2 ? -1 : 1) * (d / 2 - 0.04f)),
@@ -74,6 +74,63 @@ namespace NexusIT.Game
             AddSocket(PartType.Ram, new Vector3(-w / 2 + 0.035f, h * 0.68f, 0.075f), new Vector3(0.035f, 0.095f, 0.012f));
             AddSocket(PartType.Gpu, new Vector3(-w / 2 + 0.05f, h * 0.36f, 0.02f), new Vector3(0.06f, 0.03f, 0.26f));
             AddSocket(PartType.Storage, new Vector3(0.0f, 0.055f, d / 2 - 0.1f), new Vector3(0.1f, 0.03f, 0.14f));
+        }
+
+        /// <summary>Front bezel, drive bays, front ports, air slots, rear fan, I/O shield, slot covers and PSU.</summary>
+        static void BuildDetails(Transform t, float w, float h, float d, bool gamer, Material shell, Material trim)
+        {
+            var dark = Mats.Get(new Color(0.07f, 0.07f, 0.08f), 0.35f);
+            var mid = Mats.Get(new Color(0.22f, 0.22f, 0.24f), 0.45f);
+            var steel = Mats.Get(new Color(0.55f, 0.56f, 0.58f), 0.6f);
+            float f = d / 2 + 0.002f, back = -d / 2 - 0.002f;
+
+            // Front: two 5.25" drive bays with eject buttons, a mesh intake with slats, two USB ports and audio jacks.
+            for (int i = 0; i < 2; i++)
+            {
+                float y = h * 0.8f - i * 0.05f;
+                Prim.Box(t, "Bay" + i, new Vector3(0, y, f), new Vector3(w * 0.76f, 0.042f, 0.004f), gamer ? dark : shell, false);
+                Prim.Box(t, "BaySeam" + i, new Vector3(0, y - 0.022f, f + 0.0005f), new Vector3(w * 0.76f, 0.002f, 0.004f), dark, false);
+                Prim.Box(t, "Eject" + i, new Vector3(w * 0.28f, y - 0.012f, f + 0.002f), new Vector3(0.018f, 0.006f, 0.004f), mid, false);
+            }
+            Prim.Box(t, "Intake", new Vector3(0, h * 0.3f, f), new Vector3(w * 0.78f, h * 0.34f, 0.004f), dark, false);
+            for (int i = 0; i < 9; i++)
+                Prim.Box(t, "Slat" + i, new Vector3(0, h * 0.15f + i * h * 0.034f, f + 0.002f), new Vector3(w * 0.74f, 0.004f, 0.004f), gamer ? trim : mid, false);
+            for (int i = 0; i < 2; i++)
+            {
+                Prim.Box(t, "Usb" + i, new Vector3(-w * 0.28f + i * 0.03f, h * 0.53f, f), new Vector3(0.015f, 0.006f, 0.004f), dark, false);
+                var jack = Prim.Cylinder(t, "Jack" + i, new Vector3(w * 0.12f + i * 0.022f, h * 0.53f, f), new Vector3(0.008f, 0.002f, 0.008f), i == 0 ? Mats.Get(new Color(0.3f, 0.65f, 0.3f)) : Mats.Get(new Color(0.75f, 0.4f, 0.55f)), false);
+                jack.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            }
+
+            // Top: air slots.
+            for (int i = 0; i < 6; i++)
+                Prim.Box(t, "TopVent" + i, new Vector3(0, h + 0.001f, -d * 0.25f + i * 0.022f), new Vector3(w * 0.6f, 0.002f, 0.008f), dark, false);
+
+            // Back: 120 mm fan with grille, I/O shield with ports, slot covers, power supply with its own fan and socket.
+            var fan = Prim.Cylinder(t, "RearFan", new Vector3(0.0f, h * 0.68f, back), new Vector3(0.11f, 0.003f, 0.11f), dark, false);
+            fan.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            for (int r = 0; r < 3; r++)
+            {
+                var ring = Prim.Cylinder(t, "Grille" + r, new Vector3(0.0f, h * 0.68f, back - 0.001f), new Vector3(0.1f - r * 0.03f, 0.001f, 0.1f - r * 0.03f), steel, false);
+                ring.transform.localRotation = Quaternion.Euler(90, 0, 0);
+                var hole = Prim.Cylinder(t, "GrilleGap" + r, new Vector3(0.0f, h * 0.68f, back - 0.0015f), new Vector3(0.088f - r * 0.03f, 0.001f, 0.088f - r * 0.03f), dark, false);
+                hole.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            }
+            Prim.Box(t, "GrilleBarH", new Vector3(0.0f, h * 0.68f, back - 0.002f), new Vector3(0.1f, 0.004f, 0.002f), steel, false);
+            Prim.Box(t, "GrilleBarV", new Vector3(0.0f, h * 0.68f, back - 0.002f), new Vector3(0.004f, 0.1f, 0.002f), steel, false);
+            Prim.Box(t, "IoShield", new Vector3(-w * 0.28f, h * 0.68f, back), new Vector3(0.045f, 0.16f, 0.003f), steel, false);
+            Color[] port = { new Color(0.2f, 0.35f, 0.85f), new Color(0.15f, 0.15f, 0.15f), new Color(0.2f, 0.35f, 0.85f), new Color(0.85f, 0.75f, 0.2f), new Color(0.3f, 0.65f, 0.3f) };
+            for (int i = 0; i < port.Length; i++)
+                Prim.Box(t, "IoPort" + i, new Vector3(-w * 0.28f, h * 0.74f - i * 0.026f, back - 0.002f), new Vector3(0.028f, 0.012f, 0.003f), Mats.Get(port[i], 0.4f), false);
+            for (int i = 0; i < 4; i++)
+                Prim.Box(t, "SlotCover" + i, new Vector3(-w * 0.1f, h * 0.42f - i * 0.022f, back), new Vector3(w * 0.55f, 0.012f, 0.003f), steel, false);
+            Prim.Box(t, "PsuBack", new Vector3(0.0f, h - 0.055f, back), new Vector3(w * 0.86f, 0.08f, 0.003f), dark, false);
+            var psuFan = Prim.Cylinder(t, "PsuFan", new Vector3(w * 0.15f, h - 0.055f, back - 0.002f), new Vector3(0.065f, 0.002f, 0.065f), steel, false);
+            psuFan.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            Prim.Box(t, "PsuSocket", new Vector3(-w * 0.25f, h - 0.055f, back - 0.002f), new Vector3(0.026f, 0.02f, 0.003f), Mats.Get(new Color(0.02f, 0.02f, 0.02f)), false);
+            Prim.Box(t, "PsuSwitch", new Vector3(-w * 0.25f, h - 0.03f, back - 0.002f), new Vector3(0.012f, 0.008f, 0.003f), Mats.Get(new Color(0.6f, 0.1f, 0.08f)), false);
+            // Label sticker on the side.
+            Prim.Box(t, "Sticker", new Vector3(-w / 2 - 0.001f, h * 0.2f, -d * 0.25f), new Vector3(0.002f, 0.05f, 0.08f), Mats.Get(new Color(0.9f, 0.9f, 0.86f), 0.2f), false);
         }
 
         void AddSocket(PartType type, Vector3 pos, Vector3 size)

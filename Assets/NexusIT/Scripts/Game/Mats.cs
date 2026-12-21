@@ -53,9 +53,27 @@ namespace NexusIT.Game
             go.transform.localPosition = localPos;
             go.transform.localScale = size;
             go.GetComponent<Renderer>().sharedMaterial = mat;
+            // Rounded edges instead of razor-sharp cube corners (the collider stays the plain box).
+            if (Rounded)
+            {
+                var mesh = MeshKit.RoundedBox(size, MeshKit.RadiusFor(size));
+                if (mesh != null) go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            }
             if (!collider) Object.DestroyImmediate(go.GetComponent<Collider>());
             return go;
         }
+
+        /// <summary>A box with a chosen edge radius (soft shapes like a torso or a cushion).</summary>
+        public static GameObject RoundBox(Transform parent, string name, Vector3 localPos, Vector3 size, Material mat, float radius, bool collider = false)
+        {
+            var go = Box(parent, name, localPos, size, mat, collider);
+            var mesh = MeshKit.RoundedBox(size, Mathf.Min(radius, Mathf.Min(size.x, Mathf.Min(size.y, size.z)) * 0.5f), 4);
+            if (mesh != null) go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            return go;
+        }
+
+        /// <summary>Boxes get bevelled edges. Off only for the editor scene builder's huge static shell parts.</summary>
+        public static bool Rounded = true;
 
         public static GameObject Cylinder(Transform parent, string name, Vector3 localPos, Vector3 size, Material mat, bool collider = true)
         {

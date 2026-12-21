@@ -1,5 +1,79 @@
 # Changelog
 
+## Phase 12 – 3D-Modelle und Online-Verbindung (2026-12-21)
+
+### Neu
+
+- **Echte Menschen statt Kisten.** Mitarbeiter und Koop-Mitspieler haben jetzt einen Körper:
+  - Kopf mit Gesicht (Augen, Brauen, Nase, Mund, Ohren) und vier Frisuren (kurz, lang, Dutt, Kappe).
+  - Arme mit Ellbogen und Händen samt Fingern, Beine mit Knien und Schuhen.
+  - Gehen mit gebeugten Knien, Tragehaltung mit angewinkelten Armen.
+  - Hautfarben und Haarfarben gemischt, Kleidung nach Rolle; Mitspieler tragen eine Jacke in ihrer Spielerfarbe.
+- **Abgerundete Kanten überall.** Alle Möbel, Regale, Geräte und Kartons haben echte gerundete Kanten statt
+  scharfer Würfelkanten. Die Kollision bleibt eine einfache Box, damit sich nichts verhakt.
+- **Oberflächen mit Struktur.** Neun selbst erzeugte, nahtlose Texturen mit Normal-Maps:
+  - Beton, Putz, Holz, Metall, Stoff, Karton, Lochwand (mit echten Löchern), Kunststoff und Gummi.
+  - Bildschirme, Lampen und Glas bleiben glatt.
+- **Detaillierter PC.**
+  - Vorne: Laufwerksschächte mit Auswurftaste, Lüftungsgitter, USB- und Audio-Anschlüsse.
+  - Oben: Lüftungsschlitze.
+  - Hinten: Lüfter mit Gitter, I/O-Blende mit bunten Anschlüssen, Slotblenden, Netzteil mit Lüfter, Buchse und
+    rotem Schalter.
+- **Online spielen ohne Basteln (soweit möglich).** Beim *Online öffnen*:
+  - **Automatische Portfreigabe per UPnP:** Das Spiel bittet den Router, Port 7777 (TCP) freizugeben.
+    Beim Schließen wird die Freigabe wieder entfernt.
+  - **Einladungscode** `NX-XXXX-XXXX-XXX`: Er enthält Adresse und Port. Mit *Einladungscode kopieren* im Pausemenü
+    landet er in der Zwischenablage. Mitspieler fügen ihn unter *NEXUS CONNECT* statt einer IP ein; Tippfehler wie
+    O statt 0 werden verziehen, eine Prüfziffer fängt falsche Codes ab.
+  - **VPN-Erkennung:** Läuft beim Host Tailscale, ZeroTier, Radmin VPN, Hamachi oder WireGuard, zeigt das Pausemenü
+    die VPN-Adresse an und bevorzugt sie für den Einladungscode.
+  - **Klare Statusanzeige:** Heimnetz-Adresse, VPN, Internet-Adresse und ob die Freigabe geklappt hat.
+    Hängt der Anschluss hinter CGNAT (keine eigene öffentliche IPv4, häufig bei Mobilfunk und manchen
+    Glasfaseranbietern) oder ist UPnP aus, sagt das Menü das und nennt die Auswege: Port am Router freigeben oder
+    ein kostenloses VPN-Programm wie Tailscale, ZeroTier oder Radmin VPN.
+
+### Kein eingebautes VPN – warum
+
+Ein echtes VPN braucht einen Netzwerktreiber mit Administratorrechten und meist einen Vermittlungsserver.
+Das kann ein Spiel nicht selbst mitbringen, ohne einen bezahlten Dienst zur Pflicht zu machen. Deshalb nutzt
+NEXUS IT ein VPN-Programm, das schon installiert ist, und versucht vorher die Portfreigabe automatisch.
+
+### Geändert
+
+- Der Netzwerkcode spricht mit dem Router über eigenes, schlankes HTTP auf IPv4. Unitys `HttpClient` öffnet
+  immer einen IPv6-Socket und scheitert damit auf PCs mit abgeschaltetem IPv6; er würde außerdem einen
+  System-Proxy benutzen, den es im Heimnetz nicht braucht.
+- Versionszeile: „Phase 12 · Modelle & Online“.
+
+### Getestet
+
+- **7 neue Tests**:
+  - Einladungscode hin und zurück, verzeihende Eingabe, falsche Prüfziffer.
+  - Erkennung von VPN-, CGNAT-, Heimnetz- und öffentlichen Adressen.
+  - Auslesen der Router-Beschreibung.
+  - HTTP-Antworten mit fester Länge und in Stücken (chunked).
+  - Ein **simulierter Router** (kleiner HTTP-Server im Test): Die Freigabe klappt, und die gesendeten Werte
+    stimmen (Port, Protokoll, eigene Adresse). Beim Schließen wird die Freigabe gelöscht. Eine Ablehnung (Fehler 718)
+    wird verständlich gemeldet; ohne Router steht „nicht erreichbar“ da.
+- Insgesamt 122 Core-Tests (dotnet) und 117 Unity-Tests bestanden.
+- **Im Spiel (Editor, Play Mode):**
+  - Werkbank, PC von vorne und hinten, Mitarbeiter und Mitspieler-Figuren angesehen.
+  - Online geöffnet: In der Cloud-Umgebung gibt es keinen Router, das Menü meldet korrekt
+    „Kein Router mit UPnP gefunden“ und zeigt Ausweg und Einladungscode.
+- Windows-Build erstellt.
+- **Nicht getestet:**
+  - **UPnP mit einem echten Router.** Getestet ist nur der simulierte Router. Router unterscheiden sich; manche
+    lehnen Freigaben ab oder haben UPnP ab Werk aus.
+  - Verbindung über ein echtes Tailscale-/ZeroTier-/Radmin-Netz (die Erkennung ist nach Adressbereich und
+    Adaptername getestet, nicht mit installierter Software).
+  - Bildrate mit den neuen Modellen auf echten PCs (die Cloud rendert in Software).
+
+### Noch offen
+
+- Die Figuren sind aus Grundformen zusammengesetzt (kein Skinning, keine Motion-Capture-Animationen).
+- Balancing mit echten Spieltests.
+- Code-Signatur für die .exe (ohne sie warnt Windows SmartScreen beim ersten Start).
+
 ## Phase 11 – Feinschliff (2026-12-21)
 
 ### Neu

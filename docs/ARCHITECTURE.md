@@ -183,3 +183,23 @@ Es wird nichts auf den Rechnern der Spieler überwacht.
   - Die Stufen ändern eine zur Laufzeit erzeugte Kopie des URP-Assets (`QualitySettings.renderPipeline`):
     Renderskalierung, Schattenweite und -auflösung.
   - Die Nachbearbeitung wird pro Kamera umgeschaltet.
+
+## Modelle und Online-Verbindung (Phase 12)
+
+- `Game/Models/MeshKit.cs`: `RoundedBox(size, radius)` baut eine Box mit echten gerundeten Kanten (zwischengespeichert
+  pro Größe). `Prim.Box` nutzt sie automatisch (`Prim.Rounded`), der Collider bleibt eine einfache Box.
+- `Game/Models/HumanModel.cs`: `HumanModel.Build(parent, HumanLook)` setzt eine Figur aus gerundeten Boxen, Kapseln und
+  Kugeln zusammen und liefert ein `HumanRig` mit Gelenken (Schultern, Ellbogen, Hüfte, Knie). `HumanRig.Pose` bewegt
+  Gehen und Tragen. Genutzt von `EmployeeView` und `NetPresence`.
+- `Editor/TextureForge.cs`: erzeugt beim Szenenbau nahtlose Albedo- und Normal-Maps (`Textures/Surfaces`) und weist sie
+  den Materialien nach Namen zu. Neue Oberfläche: Eintrag in der Zuordnung ergänzen.
+- `Core/NetReach.cs` (ohne Unity, getestet mit dotnet):
+  - `InviteCode`: IPv4 + Port als 48 Bit in Crockford-Base32 mit Prüfziffer.
+  - `NetReach.Classify`: Heimnetz / VPN / öffentlich / CGNAT anhand von Adresse und Adaptername.
+  - `UpnpPortMapper`: SSDP-Suche, Gerätebeschreibung, SOAP `AddPortMapping`/`GetExternalIPAddress`/`DeletePortMapping`.
+    Eigener HTTP-Client über IPv4 (siehe Changelog), alle `await` mit `ConfigureAwait(false)`, damit Aufrufe vom
+    Unity-Hauptthread nicht blockieren.
+- `Game/Net/OnlineReach.cs`: startet die Freigabe im Hintergrund beim *Online öffnen*, sammelt die Adressen der
+  Netzwerkkarten und baut den Statustext und den Einladungscode fürs Pausemenü. `NetClient.ParseAddress` versteht
+  Einladungscodes.
+

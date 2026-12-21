@@ -71,6 +71,7 @@ namespace NexusIT.Core
             host = null; port = NetProtocol.DefaultPort;
             if (string.IsNullOrWhiteSpace(text)) return false;
             text = text.Trim();
+            if (InviteCode.TryDecode(text, out var invited, out var invitedPort)) { host = invited.ToString(); port = invitedPort; return true; }
             if (text.StartsWith("["))
             {
                 int end = text.IndexOf(']');

@@ -96,11 +96,21 @@ Mitarbeiter, die Websites bauen, Hosting-Verträge mit monatlicher Zahlung.
 Erste-Schritte-Anleitung für den ersten Auftrag, frei belegbare Tasten (Tastatur), Grafikstufen für schwächere PCs,
 Vollbild/Fenster, VSync und FPS-Anzeige.
 
-Offen für später: Balancing mit echten Spieltests, echte 3D-Modelle statt Boxen, Gamepad-Belegung, freie Wahl der
-Auflösung, Fehlerbehebungen aus Rückmeldungen.
+Offen für später: Balancing mit echten Spieltests, Gamepad-Belegung, freie Wahl der Auflösung, Fehlerbehebungen aus
+Rückmeldungen.
+
+## Phase 12 – 3D-Modelle und Online-Verbindung ✅
+
+Menschliche Figuren für Mitarbeiter und Mitspieler (Gesicht, Frisuren, Gelenke, Geh- und Tragebewegung), gerundete
+Kanten an allen Objekten, selbst erzeugte Texturen mit Normal-Maps, detailliertes PC-Gehäuse. Online: automatische
+Portfreigabe per UPnP, Einladungscodes, Erkennung von VPN-Programmen und CGNAT mit klaren Hinweisen.
+
+Offen für später: Figuren mit Skinning und echten Animationen, Test mit echten Routern, eigener Vermittlungsserver
+(optional) für Spieler hinter CGNAT.
 
 ## Bekannte offene Punkte
 
 - Balancing: Nach Phase 2 hat ein perfekter Bot nach 13 Spieltagen rund 4.000–6.000 €. Mit echten Spieltests nachjustieren.
-- Grafik ist Platzhalter-Geometrie (Boxen) mit Licht und Nachbearbeitung; echte Modelle kommen später.
+- Grafik ist prozedural (gerundete Grundformen, erzeugte Texturen), keine handmodellierten Assets. Figuren ohne Skinning.
+- Internet-Koop: UPnP nur mit simuliertem Router getestet; hinter CGNAT braucht es ein VPN-Programm oder einen Server.
 - Sounds und Musik sind synthetisch erzeugt (eigene Kompositionen, `Tools/audio/compose.py`). Echte Aufnahmen könnten sie später ersetzen.

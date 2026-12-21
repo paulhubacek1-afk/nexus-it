@@ -7,7 +7,7 @@ Du nimmst Reparaturaufträge an, findest den Fehler, tauschst Teile, lieferst au
 
 ![Werkbank nach bestandenem Funktionstest](docs/img/werkbank.png)
 
-## Stand: Phase 11 – Feinschliff
+## Stand: Phase 12 – 3D-Modelle und Online-Verbindung
 
 Was jetzt im Spiel steckt:
 
@@ -55,9 +55,14 @@ Was jetzt im Spiel steckt:
   eröffnest Standorte von Linz bis London, kaufst Firmen und – wenn sie schwach genug sind – auch Konkurrenten.
   Eine Weltkarte an der Garagenwand zeigt dein Netz.
 - **NEXUS CONNECT – Koop für bis zu 4 Spieler**: Pausemenü → *Online öffnen* macht dein laufendes Spiel zum Host,
-  Mitspieler treten über *NEXUS CONNECT* im Hauptmenü bei (`IP:7777`). Alle arbeiten in derselben Firma; der Host
-  rechnet, prüft jede Aktion und speichert. Direkte Verbindung ohne Online-Dienst: im eigenen Netzwerk sofort,
-  übers Internet nur mit Portfreigabe oder VPN. Der Host ist vertrauenswürdig – spielt mit Leuten, die ihr kennt.
+  Mitspieler treten über *NEXUS CONNECT* im Hauptmenü bei – mit `IP:7777` oder einem **Einladungscode** (`NX-…`).
+  Alle arbeiten in derselben Firma; der Host rechnet, prüft jede Aktion und speichert. Direkte Verbindung ohne
+  Online-Dienst: im eigenen Netzwerk sofort; übers Internet versucht das Spiel die **Portfreigabe automatisch per UPnP**.
+  Klappt das nicht (UPnP aus, CGNAT), erkennt es installierte VPN-Programme (Tailscale, ZeroTier, Radmin VPN,
+  Hamachi, WireGuard) und sagt, was zu tun ist. Ein VPN ist nicht eingebaut. Der Host ist vertrauenswürdig – spielt
+  mit Leuten, die ihr kennt.
+- **Figuren und Modelle**: Mitarbeiter und Mitspieler mit Gesicht, Frisur, Händen und Gelenken, die gehen und tragen;
+  gerundete Kanten an allen Objekten, Oberflächen mit Struktur (Holz, Beton, Lochwand …), detailliertes PC-Gehäuse.
 - **Soundtrack**: drei eigene Musikstücke – Titelthema „Nexus Rising“, „Garage Hours“ am Tag und „Server Glow“ ab 20 Uhr –
   mit Überblendung, eigenem Lautstärkeregler (Einstellungen → Musik) und Absenken bei besonderen Momenten.
   Dazu Schritte, Tastaturtippen am Computer und ein Benachrichtigungston für neue Aufträge.
@@ -72,6 +77,14 @@ Was jetzt im Spiel steckt:
 - Einzelspieler komplett **offline** spielbar. Keine Konten, keine kostenpflichtigen Dienste – auch nicht für den Koop.
 
 ![Renovierte Garage](docs/img/garage-renoviert.png)
+
+![Mitarbeiter und Mitspieler als Figuren mit Gesicht, Händen und Gelenken](docs/img/figuren.png)
+
+![Werkbank mit gerundeten Kanten, Holzmaserung und Lochwand](docs/img/werkbank-modelle.png)
+
+![PC-Gehäuse von hinten: Lüfter, I/O-Blende, Slotblenden, Netzteil](docs/img/pc-rueckseite.png)
+
+![Pausemenü beim Online-Spiel: Status, Ausweg und Einladungscode](docs/img/online-status.png)
 
 ![Startsequenz: NEXUS OS bootet](docs/img/intro-nexus.png)
 
@@ -153,6 +166,6 @@ Was in jeder Phase wirklich getestet wurde und was nicht, steht in [docs/CHANGEL
 
 ## Weiter lesen
 
-- [docs/ROADMAP.md](docs/ROADMAP.md) – Phasen 1 bis 9
+- [docs/ROADMAP.md](docs/ROADMAP.md) – Phasen 1 bis 12
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) – Aufbau, Erweiterung, Multiplayer-Vorbereitung
 - [docs/CHANGELOG.md](docs/CHANGELOG.md) – Änderungen und Testprotokoll
