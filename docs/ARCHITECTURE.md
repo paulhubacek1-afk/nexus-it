@@ -146,3 +146,26 @@ ab und meldet „gesendet“; die echte Rückmeldung kommt mit `OwnCommandApplie
 Cheat-Schutz: Jede Regel wird auf dem Host in der Simulation geprüft, ein Client kann also nur gültige Befehle für
 sich selbst schicken. Gegen einen manipulierten Host hilft das nicht – der Host ist die Instanz, der alle vertrauen.
 Es wird nichts auf den Rechnern der Spieler überwacht.
+
+## Webstudio (Phase 10)
+
+- `Core/WebDoc.cs`: kleine eigene HTML- und CSS-Engine ohne Pakete.
+  - `WebHtml.Parse` baut einen `WebNode`-Baum mit Zeilennummern und sammelt `WebIssue`s.
+  - `WebCss.Parse` liest Regeln mit `CssSelector` (Typ, Klasse, ID, Nachfahren, Spezifität).
+  - `WebPage.Load` lädt eine Seite samt verlinkter Stylesheets und prüft Links.
+  - `WebPage.Style` rechnet die Kaskade (UA-Standard, Regeln nach Spezifität und Reihenfolge, `style`-Attribut,
+    Vererbung) zu einem `WebStyle`.
+- `Core/Web.cs` und `Simulation.Web.cs`:
+  - Aufträge (`WebJob` mit `WebRequirement`s und `WebFile`s).
+  - `WebCatalog.Check` bewertet die Dateien.
+  - Befehle `AcceptWebJob`, `SaveWebFile`, `DeleteWebFile` und `PublishWebJob`. Sie laufen über das Netz wie alle
+    anderen; Text ist auf `WebFiles.MaxChars` begrenzt.
+- `Game/Web/`:
+  - `WebSyntax` färbt Code als TMP-Rich-Text, jedes Stück in `<noparse>`, damit die Zeichen genau dem Eingabetext
+    entsprechen.
+  - `WebPreview` baut aus `WebPage` uGUI-Blöcke (Layout-Gruppen, Rahmen) und TMP-Zeilen mit `<link>`.
+  - `WebExport` schreibt nach `persistentDataPath/websites/`.
+- `UI/WebStudioUI.cs`:
+  - Der Editor ist ein `TMP_InputField` mit unsichtbarem Text. Darüber liegt als Kind derselbe Text gefärbt und
+    scrollt mit; die Zeilennummern folgen der Scrollposition.
+  - Prüfung und Vorschau laufen 0,35 s nach der letzten Eingabe.

@@ -414,7 +414,10 @@ namespace NexusIT.Game
                 case SimEventType.DroneFlight:
                 case SimEventType.SoftwareChanged:
                 case SimEventType.WorldMarket:
+                case SimEventType.WebStudio:
                     if (string.IsNullOrEmpty(e.text)) break;
+                    if (e.type == SimEventType.WebStudio && e.amount == 2) break; // file saves are not news
+                    if (e.type == SimEventType.WebStudio && e.amount == 3) { Moment("Website online!", e.text); break; }
                     if (e.type == SimEventType.WorldMarket && e.amount == 9) { Moment("Marktführer!", e.text); break; }
                     if (e.type == SimEventType.WorldMarket && e.amount == 5) { Moment("Der Weltmarkt ruft", e.text); break; }
                     if (e.type == SimEventType.WorldMarket && e.amount == 3) { Moment("Übernahme!", e.text); break; }

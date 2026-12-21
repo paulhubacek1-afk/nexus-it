@@ -165,6 +165,22 @@ namespace NexusIT.Core
 
         // Phase 8: competition and world market
         public const int MarketUnlockLevel = 8;
+
+        // ---------------------------------------------------------------- phase 10: web studio
+        public const int WebUnlockLevel = 3;
+        public const int WebMaxOffers = 2;
+        public const int WebMaxActive = 2;
+        public const int WebOfferChancePercent = 70;
+        public const int WebOfferDays = 2;
+        public const int WebDeadlineDays = 3;
+        public const long WebBasePayCents = 120_00;
+        public const long WebPayPerReqCents = 70_00;
+        public const int WebPayPercentPerLevel = 6;
+        public const int WebMinScore = 60;
+        public const int WebXpBase = 40;
+        public const int WebXpPerReq = 15;
+        public const int WebLateReputation = 3;
+        public const int WebKeepFinished = 6;
         public const int MaxOpenTenders = 2;
         public const int TenderChancePercent = 60;
         public const int TenderBidDays = 2;              // awarded on the second morning

@@ -7,7 +7,7 @@ Du nimmst Reparaturaufträge an, findest den Fehler, tauschst Teile, lieferst au
 
 ![Werkbank nach bestandenem Funktionstest](docs/img/werkbank.png)
 
-## Stand: Phase 9 – NEXUS CONNECT
+## Stand: Phase 10 – Webstudio
 
 Was jetzt im Spiel steckt:
 
@@ -63,6 +63,9 @@ Was jetzt im Spiel steckt:
   Dazu Schritte, Tastaturtippen am Computer und ein Benachrichtigungston für neue Aufträge.
 - **Startsequenz und Animationen**: Studio-Logo-Video, „NEXUS OS“-Boot mit Glitch-Logo, animierter Titel,
   Röhrenmonitor-Terminal, einfliegendes HUD, Tageskarte, Garagentor, Funken und Staub, Notbeleuchtung.
+- **Webstudio (ab Level 3)**: Websites für Betriebe aus der Gegend selbst in HTML und CSS schreiben – im eigenen Editor
+  mit Syntax-Hervorhebung, Dateien, Konsole mit Zeilennummern, Prüfliste der Kundenwünsche und einer Vorschau, die aus
+  den echten Dateien gerendert wird. Die Dateien liegen auch auf der Festplatte und lassen sich im Browser öffnen.
 - Einzelspieler komplett **offline** spielbar. Keine Konten, keine kostenpflichtigen Dienste – auch nicht für den Koop.
 
 ![Renovierte Garage](docs/img/garage-renoviert.png)
@@ -85,6 +88,12 @@ Was jetzt im Spiel steckt:
 
 ![Beitreten im Hauptmenü, mit Fehlermeldung bei falscher Adresse](docs/img/nexus-connect.png)
 
+![NEXUS WEBSTUDIO: Code, Prüfliste und Vorschau einer fertigen Kundenseite](docs/img/webstudio.png)
+
+![Konsole mit Fehlern und Zeilennummern](docs/img/webstudio-fehler.png)
+
+![Dieselben Dateien im echten Browser](docs/img/webstudio-browser.png)
+
 ## Steuerung
 
 | Taste | Aktion |
@@ -97,6 +106,7 @@ Was jetzt im Spiel steckt:
 | Bau-Modus: E / R / F | aufstellen / drehen / abbrechen |
 | Kabel in der Hand: R | Kabel fallen lassen |
 | Esc | Pause / Terminal schließen / Bau-Modus abbrechen |
+| Strg+S im Webstudio | Dateien speichern |
 
 ## Projekt öffnen und bauen
 

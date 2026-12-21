@@ -83,6 +83,19 @@ Offen für später: Lobby/Relay für Spiele übers Internet ohne Portfreigabe, v
 Animationen der Figuren, Bewegungs-Vorhersage bei hohem Ping, eigene Rollen/Rechte pro Spieler (z. B. wer Geld
 ausgeben darf).
 
+## Phase 10 – Webstudio ✅
+
+Website-Aufträge ab Level 3, eigener HTML/CSS-Editor mit Hervorhebung, Dateien, Konsole und Prüfliste, Vorschau, die
+aus den echten Dateien gerendert wird, Export auf die Festplatte und Öffnen im Browser.
+
+Offen für später: Bilder aus einer kleinen Bibliothek, JavaScript-Aufträge mit Sandbox, Float/Grid in der Vorschau,
+Mitarbeiter, die Websites bauen, Hosting-Verträge mit monatlicher Zahlung.
+
+## Phase 11 – Feinschliff (geplant)
+
+Balancing mit echten Spieltests, bessere Modelle statt Boxen, Einstellungen (Tastenbelegung), Tutorial-Hinweise,
+Leistung auf schwächeren PCs, Fehlerbehebungen aus Rückmeldungen.
+
 ## Bekannte offene Punkte
 
 - Balancing: Nach Phase 2 hat ein perfekter Bot nach 13 Spieltagen rund 4.000–6.000 €. Mit echten Spieltests nachjustieren.

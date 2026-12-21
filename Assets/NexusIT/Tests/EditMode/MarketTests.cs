@@ -223,7 +223,7 @@ namespace NexusIT.Tests
             Assert.IsNotNull(loaded.State.market);
             Assert.IsNotNull(loaded.State.market.branches);
             Assert.IsFalse(loaded.MarketOpen);
-            Assert.AreEqual(8, loaded.State.saveVersion);
+            Assert.AreEqual(9, loaded.State.saveVersion);
         }
     }
 }

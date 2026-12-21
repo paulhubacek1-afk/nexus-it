@@ -632,6 +632,7 @@ namespace NexusIT.Game
             var c = s.company;
             string dim(string t) => $"<color={Palette.Rich(Palette.TextDim)}>{t}</color>";
 
+            BuildWebJobs(sim);
             Section("Entwicklerteam");
             int desks = sim.DevDesks.Count, devs = sim.DeveloperCount;
             var team = Row(96);

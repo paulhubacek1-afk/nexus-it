@@ -357,7 +357,7 @@ namespace NexusIT.Core
     [Serializable]
     public class GameState
     {
-        public int saveVersion = 8;
+        public int saveVersion = 9;
         public int seed;
         public uint rng;
         public long minute;             // game time in minutes since day 1, 00:00
@@ -382,6 +382,7 @@ namespace NexusIT.Core
         public List<HostingContract> contractOffers = new List<HostingContract>();
         public SoftwareState software = new SoftwareState();
         public MarketState market = new MarketState();
+        public WebState web = new WebState();
 
         public int Day => (int)(minute / (24 * 60)) + 1;
         public int HourOfDay => (int)(minute / 60 % 24);

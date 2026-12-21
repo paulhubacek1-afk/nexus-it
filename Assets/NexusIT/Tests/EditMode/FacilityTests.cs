@@ -215,7 +215,7 @@ namespace NexusIT.Tests
             var loaded = new Simulation(FromXml(xml), DefaultContent.Build());
             Assert.AreEqual(1, loaded.State.facility.cables.Count);
             Assert.IsTrue(loaded.State.facility.devices.Single().online);
-            Assert.AreEqual(8, loaded.State.saveVersion);
+            Assert.AreEqual(9, loaded.State.saveVersion);
         }
 
         // JsonUtility needs the engine; an XML round trip of the same [Serializable] classes keeps this test engine-free.

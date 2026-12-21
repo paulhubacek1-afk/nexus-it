@@ -57,6 +57,7 @@ namespace NexusIT.Game
             Content = contentAsset != null ? contentAsset.Get() : DefaultContent.Build();
             NexusInput.Enable();
             if (GetComponent<NetPresence>() == null) gameObject.AddComponent<NetPresence>();
+            if (FindAnyObjectByType<WebStudioUI>() == null) new GameObject("WebStudio").AddComponent<WebStudioUI>();
             Application.targetFrameRate = 144;
         }
 

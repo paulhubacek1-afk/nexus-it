@@ -174,7 +174,7 @@ namespace NexusIT.Tests
             var loaded = new Simulation(sim.State, DefaultContent.Build());
             Assert.IsNotNull(loaded.State.company.perks);
             Assert.IsNotNull(loaded.State.contracts);
-            Assert.AreEqual(8, loaded.State.saveVersion);
+            Assert.AreEqual(9, loaded.State.saveVersion);
         }
     }
 }

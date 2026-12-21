@@ -49,6 +49,10 @@ namespace NexusIT.Core
         BuyFirm,            // target: firm offer id
         AcquireRival,       // defId: rival id
         ReleaseCarried,     // host only: target = player id that left; its carried device goes back to a shelf
+        AcceptWebJob,       // target: web job id
+        SaveWebFile,        // target: web job id, defId: file name, text: content
+        DeleteWebFile,      // target: web job id, defId: file name
+        PublishWebJob,      // target: web job id
     }
 
     /// <summary>
@@ -70,6 +74,7 @@ namespace NexusIT.Core
         public string defId;
         public int x, z, rot;           // grid placement
         public int deviceB, portB;      // second cable end (first end: target + spot)
+        public string text;             // longer payload: a web file's content
 
         public static Command AcceptJob(int jobId) => new Command { type = CommandType.AcceptJob, target = jobId };
         public static Command Buy(string defId) => new Command { type = CommandType.BuyItem, defId = defId };
@@ -114,6 +119,10 @@ namespace NexusIT.Core
         public static Command CloseBranch(string cityId) => new Command { type = CommandType.CloseBranch, defId = cityId };
         public static Command BuyFirm(int offerId) => new Command { type = CommandType.BuyFirm, target = offerId };
         public static Command AcquireRival(string rivalId) => new Command { type = CommandType.AcquireRival, defId = rivalId };
+        public static Command AcceptWebJob(int jobId) => new Command { type = CommandType.AcceptWebJob, target = jobId };
+        public static Command SaveWebFile(int jobId, string file, string content) => new Command { type = CommandType.SaveWebFile, target = jobId, defId = file, text = content };
+        public static Command DeleteWebFile(int jobId, string file) => new Command { type = CommandType.DeleteWebFile, target = jobId, defId = file };
+        public static Command PublishWebJob(int jobId) => new Command { type = CommandType.PublishWebJob, target = jobId };
         public static Command ReleaseCarried(int playerId) => new Command { type = CommandType.ReleaseCarried, target = playerId };
         public static Command BuyDronePad() => new Command { type = CommandType.BuyDronePad };
         public static Command Promote(int employeeId) => new Command { type = CommandType.PromoteEmployee, target = employeeId };
@@ -165,6 +174,7 @@ namespace NexusIT.Core
         SoftwareChanged,    // team task, products, guard, research (amount 9 = NEXUS AI released)
         DroneFlight,        // id = job id, amount 1 = bringing a device, 0 = taking it back, 2 = pad built
         WorldMarket,        // phase 8: amount 0 info, 1 tender won, 2 branch opened, 3 takeover, 4 rival news, 5 market opened, 9 market leader
+        WebStudio,          // phase 10: id = web job; amount 0 offer/info, 1 accepted, 2 files changed, 3 published
     }
 
     public enum Tone { Neutral, Good, Bad, Warning }

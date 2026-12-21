@@ -1,5 +1,67 @@
 # Changelog
 
+## Phase 10 – Webstudio (2026-12-21)
+
+### Neu
+
+- **Websites für Kunden selbst programmieren (ab Level 3).** Im Terminal unter *Software → Webstudio* kommen jeden
+  Morgen Anfragen von Betrieben aus der Gegend (Café, Tischlerei, Musikschule, Werkstatt, Praxis …) mit Text,
+  Kontaktdaten und 3–7 Wünschen, z. B. „Seitentitel enthält …“, „Liste mit mindestens 4 Leistungen“,
+  „mailto-Link auf …“, „eigene Hintergrundfarbe für &lt;body&gt; per CSS“, „Unterseite kontakt.html, verlinkt“.
+  Höchstens zwei Aufträge gleichzeitig, Abgabe in 3 Tagen; wer zu spät ist, verliert Ruf.
+- **Eigener Code-Editor (NEXUS WEBSTUDIO)**:
+  - Syntax-Hervorhebung für HTML und CSS, Zeilennummern, Speichern mit Strg+S.
+  - Dateiverwaltung: Projektordner pro Auftrag, Dateien anlegen und löschen (bis 6 `.html`/`.css`).
+  - Konsole mit Fehlern und Hinweisen samt Zeilennummer; ein Klick springt an die Stelle.
+    Beispiele: „&lt;/span&gt; ohne öffnendes &lt;span&gt;“, „Link auf kontakt.html – diese Seite gibt es nicht“,
+    fehlende Doppelpunkte oder ungültige Farben im CSS.
+  - Live-Prüfliste der Kundenwünsche mit Prozentwert.
+- **Echte Vorschau aus den echten Dateien.** Die Vorschau parst HTML und CSS (Selektoren mit Klassen, IDs und
+  Nachfahren, Spezifität, `style`-Attribut) und baut die Seite daraus auf. Es ist kein Screenshot und keine Attrappe.
+  Links zwischen eigenen Seiten lassen sich in der Vorschau anklicken.
+- **Echte Dateien auf der Festplatte.** Beim Speichern landen die Dateien in
+  `%USERPROFILE%\AppData\LocalLow\NEXUS IT\NEXUS IT\websites\<kunde>-<nr>\`. *Im Browser öffnen* zeigt sie im
+  normalen Webbrowser.
+- **Veröffentlichen** ab 60 %: Der Kunde zahlt anteilig. Jeder Fehler im Code kostet 5 % (höchstens 30 %).
+  Dazu gibt es XP und Ruf.
+- Im Koop sehen alle denselben Auftrag. Speichert ein Mitspieler, übernimmt der Editor seine Fassung für alle
+  Dateien, die man selbst gerade nicht ändert. Bei gleichzeitigem Bearbeiten derselben Datei gewinnt, wer zuletzt
+  speichert.
+
+### Grenzen der Vorschau (ehrlich)
+
+Die Vorschau kann nur einen Teil von HTML und CSS:
+- Blöcke und Text, Farben, Schriftgröße, fett, kursiv und unterstrichen, Ausrichtung.
+- Hintergrund, Innen- und Außenabstand, Rahmen und Ecken.
+- Listen und `display: none`, `inline-block` und `flex` als Reihe.
+
+Sie zeigt keine Bilder (nur einen Platzhalter mit Alt-Text) und führt kein JavaScript aus. Float, Grid, Positionierung,
+Webfonts und Media-Queries fehlen. Für die exakte Darstellung gibt es *Im Browser öffnen*.
+
+### Getestet
+
+- **14 neue Tests:**
+  - Parser, Entities, Fehler mit Zeilennummern, Kaskade und Spezifität.
+  - Fehlende Stylesheets und kaputte Links, Dateinamen.
+  - Anfragen erst ab Level 3; die Startvorlage wird abgelehnt, eine vollständige Seite bringt 100 %, und Fehler
+    senken die Bezahlung.
+  - Datei-Regeln, Fristablauf, höchstens zwei Aufträge.
+  - Code über das Netzwerk, alte Spielstände.
+  - Insgesamt 108 Core-Tests (dotnet) und 103 Unity-Tests bestanden.
+- **Im Spiel (Editor, Play Mode):**
+  - Anfrage annehmen öffnet das Studio direkt.
+  - Seite mit Fehlern eingegeben: Konsole und Prüfliste stimmen.
+  - Unterseite angelegt, CSS geschrieben und gespeichert: Prüfliste 100 %, drei Dateien auf der Platte.
+  - Link in der Vorschau führt zur Unterseite.
+  - Veröffentlicht: +440 €, XP, Meldung.
+  - Markierung und Cursor liegen genau auf dem farbigen Text, auch nach dem Scrollen in einer 56-Zeilen-Datei.
+- Dieselben exportierten Dateien in Chromium geöffnet: Die Darstellung entspricht der Vorschau im Spiel.
+- **Nicht getestet:**
+  - Echtes Tippen mit der Tastatur (Text wurde per Code ins Feld gesetzt).
+  - Strg+S und die Tab-Taste.
+  - *Im Browser öffnen* unter Windows.
+  - Zwei Spieler, die gleichzeitig dieselbe Website bearbeiten.
+
 ## Phase 9 – NEXUS CONNECT (2026-12-20)
 
 ### Neu

@@ -14,10 +14,10 @@ namespace NexusIT.Core
     public static class NetProtocol
     {
         /// <summary>Bump whenever a message layout or the simulation rules change in a way that breaks sync.</summary>
-        public const int Version = 1;
+        public const int Version = 2;
         public const int DefaultPort = 7777;
         public const int MaxPlayers = 4;               // host included
-        public const int MaxClientFrame = 8 * 1024;    // clients only ever send small messages
+        public const int MaxClientFrame = 64 * 1024;   // clients send small messages; the largest is a saved web file
         public const int MaxHostFrame = 32 * 1024 * 1024;
         public const int MaxNameLength = 20;
         public const float CommandsPerSecond = 20f;    // per client, token bucket
@@ -63,6 +63,8 @@ namespace NexusIT.Core
             Mix(s.software.products.Count);
             Mix(s.market.branches.Count);
             Mix(s.market.tenders.Count);
+            Mix(s.web.jobs.Count);
+            Mix(s.web.sitesDone);
             foreach (var c in s.computers) { Mix(c.id); Mix((int)c.area); Mix(c.spot); Mix(c.carriedBy); }
             return h;
         }
@@ -80,6 +82,8 @@ namespace NexusIT.Core
             if (c.defId != null) w.Write(c.defId);
             w.Write(c.x); w.Write(c.z); w.Write(c.rot);
             w.Write(c.deviceB); w.Write(c.portB);
+            w.Write(c.text != null);
+            if (c.text != null) w.Write(c.text.Length > WebFiles.MaxChars ? c.text.Substring(0, WebFiles.MaxChars + 1) : c.text);
         }
 
         public static Command ReadCommand(BinaryReader r)
@@ -101,6 +105,11 @@ namespace NexusIT.Core
             }
             c.x = r.ReadInt32(); c.z = r.ReadInt32(); c.rot = r.ReadInt32();
             c.deviceB = r.ReadInt32(); c.portB = r.ReadInt32();
+            if (r.ReadBoolean())
+            {
+                string t = r.ReadString();
+                c.text = t.Length > WebFiles.MaxChars + 1 ? t.Substring(0, WebFiles.MaxChars + 1) : t;
+            }
             return c;
         }
 

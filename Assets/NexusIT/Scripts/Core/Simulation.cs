@@ -62,7 +62,14 @@ namespace NexusIT.Core
             if (s.market.branches == null) s.market.branches = new List<BranchState>();
             if (s.market.subsidiaries == null) s.market.subsidiaries = new List<SubsidiaryState>();
             if (s.market.firmOffers == null) s.market.firmOffers = new List<SubsidiaryState>();
-            s.saveVersion = 8;
+            if (s.web == null) s.web = new WebState();
+            if (s.web.jobs == null) s.web.jobs = new List<WebJob>();
+            foreach (var j in s.web.jobs)
+            {
+                if (j.reqs == null) j.reqs = new List<WebRequirement>();
+                if (j.files == null) j.files = new List<WebFile>();
+            }
+            s.saveVersion = 9;
         }
 
         // ------------------------------------------------------------------ new game
@@ -157,6 +164,7 @@ namespace NexusIT.Core
             if (morning) ContractsMorning();
             if (morning) SoftwareMorning();
             if (morning) MarketMorning();
+            if (morning) WebMorning();
             if (s.minute % 60 == 0) ResearchHour();
             if (s.minute >= s.company.nextRentMinute) DueRent();
             if (morning && !s.company.bankrupt) DueLoanRate();
@@ -181,6 +189,10 @@ namespace NexusIT.Core
                 case CommandType.PickUpComputer: return PickUp(cmd.target, cmd.playerId);
                 case CommandType.PlaceComputer: return Place(cmd.target, cmd.area, cmd.spot, cmd.playerId);
                 case CommandType.ReleaseCarried: return ReleaseCarried(cmd.target);
+                case CommandType.AcceptWebJob: return AcceptWebJob(cmd.target);
+                case CommandType.SaveWebFile: return SaveWebFile(cmd.target, cmd.defId, cmd.text);
+                case CommandType.DeleteWebFile: return DeleteWebFile(cmd.target, cmd.defId);
+                case CommandType.PublishWebJob: return PublishWebJob(cmd.target);
                 case CommandType.SellScrap: return SellScrap();
                 case CommandType.PayDebt: return PayDebt();
                 case CommandType.UpgradeGarage: return UpgradeGarage();
