@@ -203,3 +203,20 @@ Es wird nichts auf den Rechnern der Spieler überwacht.
   Netzwerkkarten und baut den Statustext und den Einladungscode fürs Pausemenü. `NetClient.ParseAddress` versteht
   Einladungscodes.
 
+## Beitritts-Code über Unity Relay (Phase 12.1)
+
+- `Core/NetLink.cs`: `INetLink` ist eine geordnete, zuverlässige Byte-Leitung. `NetConnection` liest und schreibt
+  Frames darüber. Implementierungen: `SocketLink` (TCP), `MemoryLink` (Tests; auch Puffer für paketbasierte Leitungen
+  mit `TakeOutgoing`/`ReturnOutgoing`/`Deliver`). `NetHost.Accept(link)` nimmt Clients an, die nicht über den TCP-Port
+  kommen; `NetClient.Connect(link)` tritt über eine Leitung bei (Zeitlimit `LinkConnectTimeoutSeconds`).
+- `Game/Net/TransportPipe.cs`: ein `NetworkDriver` von Unity Transport mit `ReliableSequencedPipelineStage`
+  (Fenster 128, beide Seiten gleich). Pro Verbindung ein `MemoryLink`; `Pump` (jeden Frame) liefert Empfangenes ab und
+  schickt Ausgehendes in 1100-Byte-Paketen, bei vollem Fenster später. `HostDirect`/`ClientDirect` (UDP ohne Relay)
+  dienen zum Testen auf einem Rechner.
+- `Game/Net/RelayOnline.cs`: anonyme Anmeldung (`UnityServices`, `AuthenticationService`), `CreateAllocationAsync`
+  + `GetJoinCodeAsync` beim Host, `JoinAllocationAsync` beim Client, Verbindungsart `dtls`. Läuft komplett auf dem
+  Hauptthread; `GameRoot.Update` ruft `Pump`. Fällt die Relay-Verbindung des Hosts aus (`AllocationInvalid`), gibt es
+  einen neuen Versuch, danach eine Meldung.
+- Voraussetzung: Das Projekt ist mit einem Unity-Cloud-Projekt verknüpft (`cloudProjectId` in den ProjectSettings).
+  Unity-Dienste starten nur im Play Mode bzw. im fertigen Spiel.
+

@@ -105,12 +105,17 @@ Menschliche Figuren für Mitarbeiter und Mitspieler (Gesicht, Frisuren, Gelenke,
 Kanten an allen Objekten, selbst erzeugte Texturen mit Normal-Maps, detailliertes PC-Gehäuse. Online: automatische
 Portfreigabe per UPnP, Einladungscodes, Erkennung von VPN-Programmen und CGNAT mit klaren Hinweisen.
 
-Offen für später: Figuren mit Skinning und echten Animationen, Test mit echten Routern, eigener Vermittlungsserver
-(optional) für Spieler hinter CGNAT.
+Offen für später: Figuren mit Skinning und echten Animationen, Test mit echten Routern.
+
+## Phase 12.1 – Beitritts-Code (Unity Relay) ✅
+
+Online-Koop über einen 6-stelligen Code und Unitys Vermittlungsserver – ohne Portfreigabe und VPN. Die direkte
+Verbindung bleibt erhalten. Offen: erster Test mit zwei PCs an verschiedenen Anschlüssen; WebSocket-Weg für Netze,
+die UDP sperren.
 
 ## Bekannte offene Punkte
 
 - Balancing: Nach Phase 2 hat ein perfekter Bot nach 13 Spieltagen rund 4.000–6.000 €. Mit echten Spieltests nachjustieren.
 - Grafik ist prozedural (gerundete Grundformen, erzeugte Texturen), keine handmodellierten Assets. Figuren ohne Skinning.
-- Internet-Koop: UPnP nur mit simuliertem Router getestet; hinter CGNAT braucht es ein VPN-Programm oder einen Server.
+- Internet-Koop: Beitritts-Code (Relay) bis zur Code-Vergabe getestet, die Datenverbindung über den Relay-Server noch nicht (Cloud-Umgebung blockiert sie). UPnP nur mit simuliertem Router getestet.
 - Sounds und Musik sind synthetisch erzeugt (eigene Kompositionen, `Tools/audio/compose.py`). Echte Aufnahmen könnten sie später ersetzen.

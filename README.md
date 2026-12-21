@@ -7,7 +7,7 @@ Du nimmst Reparaturaufträge an, findest den Fehler, tauschst Teile, lieferst au
 
 ![Werkbank nach bestandenem Funktionstest](docs/img/werkbank.png)
 
-## Stand: Phase 12 – 3D-Modelle und Online-Verbindung
+## Stand: Phase 12.1 – 3D-Modelle, Online-Verbindung und Beitritts-Code
 
 Was jetzt im Spiel steckt:
 
@@ -54,13 +54,13 @@ Was jetzt im Spiel steckt:
   Marktanteile, starten Preisschlachten und bringen Konkurrenzprodukte. Du bietest bei öffentlichen Ausschreibungen,
   eröffnest Standorte von Linz bis London, kaufst Firmen und – wenn sie schwach genug sind – auch Konkurrenten.
   Eine Weltkarte an der Garagenwand zeigt dein Netz.
-- **NEXUS CONNECT – Koop für bis zu 4 Spieler**: Pausemenü → *Online öffnen* macht dein laufendes Spiel zum Host,
-  Mitspieler treten über *NEXUS CONNECT* im Hauptmenü bei – mit `IP:7777` oder einem **Einladungscode** (`NX-…`).
-  Alle arbeiten in derselben Firma; der Host rechnet, prüft jede Aktion und speichert. Direkte Verbindung ohne
-  Online-Dienst: im eigenen Netzwerk sofort; übers Internet versucht das Spiel die **Portfreigabe automatisch per UPnP**.
-  Klappt das nicht (UPnP aus, CGNAT), erkennt es installierte VPN-Programme (Tailscale, ZeroTier, Radmin VPN,
-  Hamachi, WireGuard) und sagt, was zu tun ist. Ein VPN ist nicht eingebaut. Der Host ist vertrauenswürdig – spielt
-  mit Leuten, die ihr kennt.
+- **NEXUS CONNECT – Koop für bis zu 4 Spieler**: Pausemenü → *Online öffnen* macht dein laufendes Spiel zum Host
+  und zeigt einen **6-stelligen Beitritts-Code**. Mitspieler geben ihn unter *NEXUS CONNECT* ein – das läuft über
+  Unitys Vermittlungsserver (Relay) und klappt ohne Portfreigabe, VPN oder öffentliche IP, mit anonymer Anmeldung im
+  Hintergrund. Daneben gibt es die **direkte Verbindung** ohne Online-Dienst: im Heimnetz, per `IP:7777` oder
+  NX-Einladungscode, mit automatischer Portfreigabe per UPnP und Erkennung von VPN-Programmen.
+  Alle arbeiten in derselben Firma; der Host rechnet, prüft jede Aktion und speichert. Der Host ist vertrauenswürdig –
+  spielt mit Leuten, die ihr kennt.
 - **Figuren und Modelle**: Mitarbeiter und Mitspieler mit Gesicht, Frisur, Händen und Gelenken, die gehen und tragen;
   gerundete Kanten an allen Objekten, Oberflächen mit Struktur (Holz, Beton, Lochwand …), detailliertes PC-Gehäuse.
 - **Soundtrack**: drei eigene Musikstücke – Titelthema „Nexus Rising“, „Garage Hours“ am Tag und „Server Glow“ ab 20 Uhr –
@@ -74,7 +74,8 @@ Was jetzt im Spiel steckt:
 - **Erste Schritte**: Bis zum ersten ausgelieferten Auftrag zeigt eine Karte immer den nächsten Handgriff.
 - **Einstellungen**: Lautstärken, Maus, Grafikstufe (Niedrig/Mittel/Hoch), Vollbild, VSync, FPS-Anzeige und
   frei belegbare Tasten.
-- Einzelspieler komplett **offline** spielbar. Keine Konten, keine kostenpflichtigen Dienste – auch nicht für den Koop.
+- Einzelspieler komplett **offline** spielbar. Keine Konten. Koop im Heimnetz ohne Online-Dienst; der Beitritts-Code
+  nutzt die kostenlose Stufe von Unity Relay.
 
 ![Renovierte Garage](docs/img/garage-renoviert.png)
 

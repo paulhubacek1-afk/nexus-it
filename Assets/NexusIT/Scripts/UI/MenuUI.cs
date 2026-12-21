@@ -428,7 +428,7 @@ namespace NexusIT.Game
                                      RelayLine() + "\n" +
                                      $"<color={Palette.Rich(Palette.TextDim)}><size=85%>Direkt ohne Online-Dienst:</size></color>\n" +
                                      OnlineReach.Summary(Palette.Rich(Palette.TextDim), Palette.Rich(Palette.Money), Palette.Rich(Palette.Warning),
-                                                         compact: RelayOnline.State == RelayOnline.HostState.Ready);
+                                                         compact: RelayOnline.HostReachable);
             else
                 _onlineStatus.text = "Offline · „Online öffnen“ lässt bis zu 3 Mitspieler beitreten – im Heimnetz, per VPN oder übers Internet.";
             float width = root.Host != null ? 980 : 520;
@@ -442,6 +442,8 @@ namespace NexusIT.Game
         {
             switch (RelayOnline.State)
             {
+                case RelayOnline.HostState.Ready when !RelayOnline.HostReachable:
+                    return $"<color={Palette.Rich(Palette.TextDim)}>{RelayOnline.Message}</color>";
                 case RelayOnline.HostState.Ready:
                     return $"Beitritts-Code: <size=150%><b><color={Palette.Rich(Palette.Money)}>{RelayOnline.JoinCode}</color></b></size>\n" +
                            $"<color={Palette.Rich(Palette.TextDim)}>Freunde geben ihn unter NEXUS CONNECT ein – klappt mit jedem Internetanschluss.</color>";
@@ -456,7 +458,7 @@ namespace NexusIT.Game
 
         void CopyInvite()
         {
-            bool relay = RelayOnline.State == RelayOnline.HostState.Ready;
+            bool relay = RelayOnline.HostReachable;
             string code = relay ? RelayOnline.JoinCode : OnlineReach.InviteCodeText();
             if (code == null) { Sfx.Play(SfxId.Error); return; }
             GUIUtility.systemCopyBuffer = code;

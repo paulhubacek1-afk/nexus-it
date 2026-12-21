@@ -24,6 +24,8 @@ namespace NexusIT.Game
         const string Protocol = "dtls";
 
         static TransportPipe _hostPipe;
+        static Action<INetLink> _accept;
+        static int _hostRetries;
         static TransportPipe _clientPipe;
         static int _generation;
 
@@ -34,9 +36,16 @@ namespace NexusIT.Game
         // ------------------------------------------------------------------ host
 
         /// <summary>Starts relay hosting in the background; clients that arrive are handed to <paramref name="accept"/>.</summary>
-        public static async void StartHost(Action<INetLink> accept)
+        public static void StartHost(Action<INetLink> accept)
+        {
+            _hostRetries = 0;
+            BeginHost(accept);
+        }
+
+        static async void BeginHost(Action<INetLink> accept)
         {
             StopHost();
+            _accept = accept;
             int gen = ++_generation;
             State = HostState.Starting;
             Message = "Beitritts-Code wird erstellt …";
@@ -52,7 +61,7 @@ namespace NexusIT.Game
                 _hostPipe = pipe;
                 JoinCode = code;
                 State = HostState.Ready;
-                Message = null;
+                Message = "Verbinde mit dem Vermittlungsserver …";
             }
             catch (Exception e)
             {
@@ -71,6 +80,7 @@ namespace NexusIT.Game
             JoinCode = null;
             Message = null;
             State = HostState.Off;
+            _accept = null;
         }
 
         // ------------------------------------------------------------------ client
@@ -110,10 +120,31 @@ namespace NexusIT.Game
             _clientPipe = null;
         }
 
+        /// <summary>The code is shown only once the relay server accepted the host.</summary>
+        public static bool HostReachable => State == HostState.Ready && _hostPipe != null && _hostPipe.RelayEstablished;
+
         public static void Pump(double now)
         {
             _hostPipe?.Pump(now);
             _clientPipe?.Pump(now);
+            if (State == HostState.Ready && _hostPipe != null)
+            {
+                if (_hostPipe.RelayEstablished) Message = null;
+                else if (_hostPipe.RelayFailed)
+                {
+                    // The relay server refused or dropped the host (no UDP, allocation timed out): one fresh try,
+                    // then say so. Players already in the game are disconnected either way.
+                    if (_hostRetries++ < 1) { Debug.LogWarning("[NEXUS CONNECT] Relay-Verbindung verloren, neuer Versuch."); BeginHost(_accept); }
+                    else
+                    {
+                        var accept = _accept;
+                        StopHost();
+                        _accept = accept;
+                        State = HostState.Failed;
+                        Message = "Keine Verbindung zum Vermittlungsserver (blockiert eine Firewall UDP?). Direkte Verbindung geht weiterhin.";
+                    }
+                }
+            }
         }
 
         // ------------------------------------------------------------------ helpers

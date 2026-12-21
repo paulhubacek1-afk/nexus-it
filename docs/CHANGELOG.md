@@ -1,5 +1,60 @@
 # Changelog
 
+## Phase 12.1 – Beitritts-Code über Unity Relay (2026-12-21)
+
+### Neu
+
+- **Online spielen mit jedem Internetanschluss.** Beim *Online öffnen* holt das Spiel einen 6-stelligen
+  **Beitritts-Code** (z. B. `K7QX2M`) und zeigt ihn groß im Pausemenü. *Code kopieren* legt ihn in die Zwischenablage.
+  Mitspieler tippen ihn unter *NEXUS CONNECT* ein. Bindestriche und Kleinbuchstaben sind egal.
+- **So funktioniert es:**
+  - Host und Mitspieler verbinden sich beide *nach außen* zu einem Vermittlungsserver von Unity (Unity Relay),
+    der die Daten weiterreicht.
+  - Dafür braucht es keine Portfreigabe, kein VPN und keine eigene öffentliche IP; auch Mobilfunk und CGNAT
+    funktionieren.
+  - Verbindung: DTLS (verschlüsseltes UDP).
+- **Keine Konten:** Das Spiel meldet sich im Hintergrund anonym bei Unity an.
+- **Direkte Verbindung bleibt** (Heimnetz, NX-Einladungscode, IP-Adresse) und braucht weiterhin keinen Online-Dienst.
+  Einzelspieler bleibt komplett offline.
+- **Verständliche Fehlermeldungen**, z. B. „Diesen Beitritts-Code gibt es nicht (mehr)“, „Keine Verbindung zum
+  Vermittlungsserver (blockiert eine Firewall UDP?)“. Bricht die Verbindung des Hosts zum Server ab, holt das Spiel
+  einmal automatisch einen neuen Code.
+
+### Technik
+
+- Neue austauschbare Leitung `INetLink` im Core:
+  - TCP (wie bisher).
+  - Eine Speicher-Leitung für Tests.
+  - Im Spiel `TransportPipe` über Unity Transport, mit einem zuverlässigen, geordneten Kanal und Paketen von
+    1100 Byte.
+  - Das NEXUS-CONNECT-Protokoll ist unverändert: Host-Autorität, Prüfsummen, Rate-Limits gelten genauso.
+- Pakete: Multiplayer Services 2.6.0 (bringt Unity Transport 2.7.5, Authentication, Core mit).
+- Das Projekt ist mit einem Unity-Cloud-Projekt verknüpft (nötig für Relay).
+- Kosten: Unity Relay hat eine kostenlose Stufe. Die genauen Grenzen stehen im Unity-Dashboard und wurden hier
+  nicht geprüft. Für Koop mit bis zu 4 Spielern ist der Verbrauch gering.
+
+### Getestet
+
+- **2 neue Tests**:
+  - Beitritt, Befehle, Zeit und Verlassen über eine Leitung statt TCP.
+  - Ein Spielstand, der in kleinen Paketen mit begrenztem Sendefenster übertragen wird, kommt vollständig und in der
+    richtigen Reihenfolge an.
+- Insgesamt 124 Core-Tests (dotnet) und 119 Unity-Tests bestanden.
+- **Unity Transport im Editor**: Host und Client über echtes UDP (ohne Relay dazwischen). Ergebnis:
+  - Beitritt nach 0,4 s.
+  - Gleicher Spielstand (Prüfsumme), ein Befehl des Clients wird ausgeführt, das Verlassen wird erkannt.
+- **Unity Relay, echt (im Play Mode):**
+  - Anonyme Anmeldung klappt.
+  - Der Server vergibt echte Beitritts-Codes (z. B. `6PPM9L`), und der Code wird beim Beitreten gefunden.
+- **Nicht getestet:**
+  - **Die Datenverbindung über den Relay-Server.** Die Cloud-Umgebung, in der entwickelt wird, lässt keine
+    Verbindungen am eigenen Proxy vorbei. Der Relay-Server war deshalb nicht erreichbar, und das Spiel meldet das
+    korrekt (Bild unten).
+  - Auf einem normalen PC ist diese Sperre nicht da. Der erste echte Test ist also: zwei PCs, zwei Internetanschlüsse.
+- Windows-Build erstellt.
+
+![Pausemenü: Verbindung zum Vermittlungsserver wird aufgebaut](img/relay-verbinden.png)
+
 ## Phase 12 – 3D-Modelle und Online-Verbindung (2026-12-21)
 
 ### Neu

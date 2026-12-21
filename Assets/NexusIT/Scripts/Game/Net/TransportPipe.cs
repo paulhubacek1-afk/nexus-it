@@ -37,6 +37,10 @@ namespace NexusIT.Game
         public event Action<INetLink> Accepted;
         public bool IsHost => _isHost;
         public int ConnectionCount => _peers.Count;
+        /// <summary>Relay only: the connection to the relay server is up.</summary>
+        public bool RelayEstablished => _driver.IsCreated && _driver.GetRelayConnectionStatus() == RelayConnectionStatus.Established;
+        /// <summary>Relay only: the relay server refused or dropped us; a new allocation is needed.</summary>
+        public bool RelayFailed => _driver.IsCreated && _driver.GetRelayConnectionStatus() == RelayConnectionStatus.AllocationInvalid;
 
         TransportPipe(NetworkDriver driver, bool isHost)
         {
