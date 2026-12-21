@@ -22,6 +22,7 @@ namespace NexusIT.Core
         readonly Dictionary<int, NetPlayer> _players = new Dictionary<int, NetPlayer>();
         TcpClient _tcp;
         Task _connectTask;
+        INetLink _link;
         double _connectStarted = -1;
         NetConnection _conn;
         int _seq;
@@ -65,6 +66,13 @@ namespace NexusIT.Core
             catch (Exception e) { Fail("Verbindung fehlgeschlagen: " + e.Message); }
         }
 
+        /// <summary>Joins over an already created link (e.g. a relay). It may still be connecting.</summary>
+        public void Connect(INetLink link)
+        {
+            _link = link ?? throw new ArgumentNullException(nameof(link));
+            Status = NetClientStatus.Connecting;
+        }
+
         /// <summary>Parses "host", "host:port" or "[v6]:port".</summary>
         public static bool ParseAddress(string text, out string host, out int port)
         {
@@ -96,6 +104,18 @@ namespace NexusIT.Core
         public void Poll(double nowSeconds)
         {
             if (Status == NetClientStatus.Failed || Status == NetClientStatus.Closed) return;
+            if (_conn == null && _link != null)
+            {
+                if (_connectStarted < 0) _connectStarted = nowSeconds;
+                if (_link.State == NetLinkState.Closed) { Fail(_link.CloseReason ?? "Host nicht erreichbar."); return; }
+                if (_link.State == NetLinkState.Connecting)
+                {
+                    if (nowSeconds - _connectStarted > NetProtocol.LinkConnectTimeoutSeconds) Fail("Zeitüberschreitung: Host nicht erreichbar.");
+                    return;
+                }
+                _conn = new NetConnection(_link, NetProtocol.MaxHostFrame);
+                SendHello();
+            }
             if (_conn == null)
             {
                 if (_connectTask == null) return;
@@ -112,13 +132,7 @@ namespace NexusIT.Core
                     return;
                 }
                 _conn = new NetConnection(_tcp.Client, NetProtocol.MaxHostFrame);
-                using (var msg = NetProtocol.Begin(MsgType.Hello))
-                {
-                    msg.W.Write(NetProtocol.Version);
-                    msg.W.Write(_build);
-                    msg.W.Write(_name);
-                    _conn.Send(msg.Frame());
-                }
+                SendHello();
             }
 
             _inbox.Clear();
@@ -269,6 +283,7 @@ namespace NexusIT.Core
             Error = reason;
             Status = NetClientStatus.Failed;
             _conn?.Close(reason);
+            _link?.Close();
             try { _tcp?.Close(); } catch { }
         }
 
@@ -280,7 +295,19 @@ namespace NexusIT.Core
             }
             if (Status == NetClientStatus.Connecting || Status == NetClientStatus.Joined) Status = NetClientStatus.Closed;
             _conn?.Close("Beendet.");
+            _link?.Close();
             try { _tcp?.Close(); } catch { }
+        }
+
+        void SendHello()
+        {
+            using (var msg = NetProtocol.Begin(MsgType.Hello))
+            {
+                msg.W.Write(NetProtocol.Version);
+                msg.W.Write(_build);
+                msg.W.Write(_name);
+                _conn.Send(msg.Frame());
+            }
         }
 
         /// <summary>Test hook: raw frame to the host, e.g. to check that the host rejects bad input.</summary>

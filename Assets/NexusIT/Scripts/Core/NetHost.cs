@@ -126,6 +126,12 @@ namespace NexusIT.Core
 
         // ------------------------------------------------------------------ network
 
+        /// <summary>A client arrived over another way than the TCP port (e.g. through the relay).</summary>
+        public void Accept(INetLink link)
+        {
+            _peers.Add(new Peer { conn = new NetConnection(link, NetProtocol.MaxClientFrame), connectedAt = _now, lastRefill = _now });
+        }
+
         public void Poll(double nowSeconds)
         {
             _now = nowSeconds;

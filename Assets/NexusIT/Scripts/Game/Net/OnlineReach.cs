@@ -89,7 +89,7 @@ namespace NexusIT.Game
         }
 
         /// <summary>Several lines for the pause menu: where friends can connect from, and what to do if not.</summary>
-        public static string Summary(string dim, string good, string warn)
+        public static string Summary(string dim, string good, string warn, bool compact = false)
         {
             var addrs = Addresses();
             var lines = new List<string>();
@@ -109,16 +109,16 @@ namespace NexusIT.Game
                     break;
                 case RouterState.Mapped:
                 case RouterState.Failed when ExternalAddress != null && !NetReach.IsReachablePublic(ExternalAddress):
-                    lines.Add($"<color={warn}>Internet: nicht direkt möglich – dein Anschluss hat keine eigene öffentliche Adresse (Provider-NAT).</color>");
-                    lines.Add($"<color={dim}>Lösung: alle installieren dasselbe kostenlose VPN (z. B. Tailscale, ZeroTier oder Radmin VPN) und nutzen dessen Adresse.</color>");
+                    lines.Add($"<color={(compact ? dim : warn)}>Internet direkt: nicht möglich – dein Anschluss hat keine eigene öffentliche Adresse (Provider-NAT).</color>");
+                    if (!compact) lines.Add($"<color={dim}>Lösung: den Beitritts-Code nutzen, oder alle installieren dasselbe VPN (Tailscale, ZeroTier, Radmin VPN).</color>");
                     break;
                 case RouterState.Failed:
-                    lines.Add($"<color={warn}>Internet: {RouterMessage}</color>");
-                    lines.Add($"<color={dim}>Lösung: Port {Port} (TCP) am Router freigeben oder ein VPN nutzen (Tailscale, ZeroTier, Radmin VPN).</color>");
+                    lines.Add($"<color={(compact ? dim : warn)}>Internet direkt: {RouterMessage}</color>");
+                    if (!compact) lines.Add($"<color={dim}>Lösung: den Beitritts-Code nutzen, Port {Port} (TCP) am Router freigeben oder ein VPN (Tailscale, ZeroTier, Radmin VPN).</color>");
                     break;
             }
             string code = InviteCodeText();
-            if (code != null) lines.Add($"Einladungscode: <b>{code}</b>");
+            if (code != null) lines.Add($"Einladungscode (direkt): <b>{code}</b>");
             return string.Join("\n", lines);
         }
     }

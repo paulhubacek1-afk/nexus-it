@@ -24,6 +24,8 @@ namespace NexusIT.Core
         public const float CommandBurst = 40f;
         public const float HelloTimeoutSeconds = 10f;
         public const float ConnectTimeoutSeconds = 6f;
+        /// <summary>Relay joins first sign in and look up the code, so they get longer.</summary>
+        public const float LinkConnectTimeoutSeconds = 25f;
 
         public static string CleanName(string name, int fallbackId)
         {
@@ -170,37 +172,34 @@ namespace NexusIT.Core
         public NetPose pose;
     }
 
-    /// <summary>One TCP connection with frame parsing. Polled from the owner's update loop, no threads.</summary>
+    /// <summary>One connection with frame parsing, over any <see cref="INetLink"/>. Polled from the owner's update loop.</summary>
     public sealed class NetConnection : IDisposable
     {
-        readonly Socket _socket;
+        readonly INetLink _link;
         readonly int _maxFrame;
         byte[] _buf = new byte[16 * 1024];
         int _len;
+        string _closeReason;
 
         public bool Closed { get; private set; }
-        public string CloseReason { get; private set; }
+        public string CloseReason => _closeReason ?? _link.CloseReason;
 
-        public NetConnection(Socket socket, int maxIncomingFrame)
+        public NetConnection(Socket socket, int maxIncomingFrame) : this(new SocketLink(socket), maxIncomingFrame) { }
+
+        public NetConnection(INetLink link, int maxIncomingFrame)
         {
-            _socket = socket;
+            _link = link ?? throw new ArgumentNullException(nameof(link));
             _maxFrame = maxIncomingFrame;
-            _socket.NoDelay = true;
-            _socket.SendTimeout = 3000;
         }
 
-        public string RemoteAddress
-        {
-            get { try { return _socket.RemoteEndPoint?.ToString() ?? "?"; } catch { return "?"; } }
-        }
+        public string RemoteAddress => _link.RemoteAddress;
 
         public void Close(string reason)
         {
             if (Closed) return;
             Closed = true;
-            CloseReason = reason;
-            try { _socket.Shutdown(SocketShutdown.Both); } catch { }
-            try { _socket.Close(); } catch { }
+            _closeReason = reason;
+            _link.Close();
         }
 
         public void Dispose() => Close("Verbindung beendet.");
@@ -208,12 +207,8 @@ namespace NexusIT.Core
         public void Send(byte[] frame)
         {
             if (Closed) return;
-            try
-            {
-                int sent = 0;
-                while (sent < frame.Length) sent += _socket.Send(frame, sent, frame.Length - sent, SocketFlags.None);
-            }
-            catch (Exception e) { Close("Senden fehlgeschlagen: " + e.Message); }
+            _link.Send(frame);
+            if (_link.State == NetLinkState.Closed) Close(_link.CloseReason ?? "Senden fehlgeschlagen.");
         }
 
         /// <summary>Reads what has arrived and appends complete messages. Returns false once the connection is gone.</summary>
@@ -222,26 +217,23 @@ namespace NexusIT.Core
             if (Closed) return false;
             try
             {
-                int avail = _socket.Available;
-                if (avail == 0)
+                while (true)
                 {
-                    // Readable with nothing to read = the peer closed the connection.
-                    if (_socket.Poll(0, SelectMode.SelectRead) && _socket.Available == 0) { Close("Gegenstelle hat die Verbindung getrennt."); return false; }
-                    return true;
-                }
-                while (avail > 0)
-                {
-                    if (_buf.Length - _len < avail)
+                    if (_buf.Length - _len < 4096)
                     {
-                        int size = Math.Max(_buf.Length * 2, _len + avail);
-                        if (size > _maxFrame + 4 + 64 * 1024) size = Math.Max(_len + avail, _maxFrame + 5);
+                        int size = Math.Max(_buf.Length * 2, _len + 4096);
+                        if (size > _maxFrame + 4 + 64 * 1024) size = Math.Max(_len + 4096, _maxFrame + 5);
                         Array.Resize(ref _buf, size);
                     }
-                    int n = _socket.Receive(_buf, _len, Math.Min(avail, _buf.Length - _len), SocketFlags.None);
-                    if (n <= 0) { Close("Gegenstelle hat die Verbindung getrennt."); return false; }
+                    int n = _link.Read(_buf, _len, _buf.Length - _len);
+                    if (n <= 0) break;
                     _len += n;
                     if (!Parse(messages)) return false;
-                    avail = _socket.Available;
+                }
+                if (_link.State == NetLinkState.Closed)
+                {
+                    Close(_link.CloseReason ?? "Gegenstelle hat die Verbindung getrennt.");
+                    return false;
                 }
                 return true;
             }

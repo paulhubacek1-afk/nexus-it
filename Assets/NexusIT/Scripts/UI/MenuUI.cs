@@ -97,13 +97,13 @@ namespace NexusIT.Game
             _connect = Screen(root, "Connect", 0.8f);
             var cBox = Box(_connect, new Vector2(820, 700), "NEXUS CONNECT");
             var cHint = UiKit.Label(cBox, "Hint",
-                "Koop mit bis zu 4 Spielern in derselben Firma. Beitreten: Einladungscode (NX-…) oder Adresse des Hosts eingeben (z. B. 192.168.0.20:7777).\n" +
+                "Koop mit bis zu 4 Spielern in derselben Firma. Beitreten: den 6-stelligen Beitritts-Code des Hosts eingeben (z. B. K7QX2M) – oder für eine direkte Verbindung NX-… bzw. 192.168.0.20:7777.\n" +
                 "Hosten: eigenes Spiel starten oder laden, dann im Pausemenü „Online öffnen“.", 19, Palette.TextDim);
             UiKit.Size(cHint, -1, 84);
             UiKit.Size(UiKit.Label(cBox, "NameL", "Dein Name", 18, Palette.Text), -1, 24);
             _nameInput = Input(cBox, PlayerPrefs.GetString("nx_name", "Techniker"));
             _nameInput.characterLimit = NetProtocol.MaxNameLength;
-            UiKit.Size(UiKit.Label(cBox, "AddrL", "Einladungscode oder Adresse des Hosts", 18, Palette.Text), -1, 24);
+            UiKit.Size(UiKit.Label(cBox, "AddrL", "Beitritts-Code (oder Adresse des Hosts)", 18, Palette.Text), -1, 24);
             _addressInput = Input(cBox, PlayerPrefs.GetString("nx_addr", "127.0.0.1:" + NetProtocol.DefaultPort));
             _addressInput.characterLimit = 64;
             _connectStatus = UiKit.Label(cBox, "Status", "", 19, Palette.Accent, TextAlignmentOptions.Center);
@@ -114,8 +114,8 @@ namespace NexusIT.Game
             UiKit.Button(cRow, "Zurück", () => { if (GameRoot.Instance.IsClient) GameRoot.Instance.LeaveOnline(null, toTitle: false); Show(_title); }, 220);
             UiKit.Button(cRow, "Beitreten", Join, 300, 56, accent: true);
             var cNote = UiKit.Label(cBox, "Note",
-                "Direkte Verbindung, kein Online-Dienst. Übers Internet öffnet das Spiel den Port per UPnP am Router; geht das nicht, " +
-                "nutzt ein gemeinsames VPN (Tailscale, ZeroTier, Radmin VPN) und dessen Adresse. " +
+                "Beitritts-Code: läuft über Unitys Vermittlungsserver, klappt mit jedem Internetanschluss – ohne Portfreigabe und ohne VPN. " +
+                "Direkt (Heimnetz, NX-Code, IP): ganz ohne Online-Dienst. " +
                 "Der Host entscheidet über alles – spiele nur mit Leuten, denen du vertraust.", 16, Palette.TextDim);
             UiKit.Size(cNote, -1, 60);
 
@@ -128,7 +128,7 @@ namespace NexusIT.Game
             _onlineBtn = UiKit.Button(pBox, "Online öffnen", ToggleHosting, 380, 56);
             UiKit.Button(pBox, "Einstellungen", () => OpenSettings(_pause), 380, 56);
             _menuBtn = UiKit.Button(pBox, "Hauptmenü", () => FadeThen(() => GameRoot.Instance.QuitToTitle()), 380, 56);
-            _copyBtn = UiKit.Button(pBox, "Einladungscode kopieren", CopyInvite, 380, 48);
+            _copyBtn = UiKit.Button(pBox, "Code kopieren", CopyInvite, 380, 48);
             _copyBtn.GetComponentInChildren<TextMeshProUGUI>().fontSize = 20;
             _onlineStatus = UiKit.Label(pBox, "Online", "", 17, Palette.TextDim, TextAlignmentOptions.Center);
             _onlineStatusSize = UiKit.Size(_onlineStatus, -1, 70);
@@ -386,7 +386,8 @@ namespace NexusIT.Game
         {
             var root = GameRoot.Instance;
             if (root.IsClient && root.Client != null && root.Client.Status == NetClientStatus.Connecting)
-                _connectStatus.text = "Verbinde mit dem Host " + new string('.', 1 + (int)(Time.unscaledTime * 3) % 3);
+                _connectStatus.text = (RelayOnline.LooksLikeJoinCode(_addressInput.text) ? "Suche das Spiel zum Code " : "Verbinde mit dem Host ")
+                                      + new string('.', 1 + (int)(Time.unscaledTime * 3) % 3);
             else if (!string.IsNullOrEmpty(root.LastNetMessage))
                 _connectStatus.text = $"<color={Palette.Rich(Palette.Warning)}>{root.LastNetMessage}</color>";
             else if (!root.IsClient) _connectStatus.text = "";
@@ -424,7 +425,10 @@ namespace NexusIT.Game
                 _onlineStatus.text = $"Online als Gast · die Zeit läuft weiter · Speichern macht der Host{players}";
             else if (root.Host != null)
                 _onlineStatus.text = $"<color={Palette.Rich(Palette.Accent)}>Online · die Zeit läuft weiter</color>{players}\n" +
-                                     OnlineReach.Summary(Palette.Rich(Palette.TextDim), Palette.Rich(Palette.Money), Palette.Rich(Palette.Warning));
+                                     RelayLine() + "\n" +
+                                     $"<color={Palette.Rich(Palette.TextDim)}><size=85%>Direkt ohne Online-Dienst:</size></color>\n" +
+                                     OnlineReach.Summary(Palette.Rich(Palette.TextDim), Palette.Rich(Palette.Money), Palette.Rich(Palette.Warning),
+                                                         compact: RelayOnline.State == RelayOnline.HostState.Ready);
             else
                 _onlineStatus.text = "Offline · „Online öffnen“ lässt bis zu 3 Mitspieler beitreten – im Heimnetz, per VPN oder übers Internet.";
             float width = root.Host != null ? 980 : 520;
@@ -434,34 +438,33 @@ namespace NexusIT.Game
             _pauseBox.sizeDelta = new Vector2(width, 32 + 52 + 14 + buttons * (56 + 14) + h + 40);
         }
 
+        static string RelayLine()
+        {
+            switch (RelayOnline.State)
+            {
+                case RelayOnline.HostState.Ready:
+                    return $"Beitritts-Code: <size=150%><b><color={Palette.Rich(Palette.Money)}>{RelayOnline.JoinCode}</color></b></size>\n" +
+                           $"<color={Palette.Rich(Palette.TextDim)}>Freunde geben ihn unter NEXUS CONNECT ein – klappt mit jedem Internetanschluss.</color>";
+                case RelayOnline.HostState.Starting:
+                    return $"<color={Palette.Rich(Palette.TextDim)}>{RelayOnline.Message}</color>";
+                case RelayOnline.HostState.Failed:
+                    return $"<color={Palette.Rich(Palette.Warning)}>Beitritts-Code: {RelayOnline.Message}</color>";
+                default:
+                    return "";
+            }
+        }
+
         void CopyInvite()
         {
-            string code = OnlineReach.InviteCodeText();
+            bool relay = RelayOnline.State == RelayOnline.HostState.Ready;
+            string code = relay ? RelayOnline.JoinCode : OnlineReach.InviteCodeText();
             if (code == null) { Sfx.Play(SfxId.Error); return; }
             GUIUtility.systemCopyBuffer = code;
             Sfx.Play(SfxId.Confirm);
-            GameRoot.Instance.Notify($"Einladungscode {code} kopiert – schick ihn deinen Mitspielern.", Tone.Good);
+            GameRoot.Instance.Notify(relay ? $"Beitritts-Code {code} kopiert – schick ihn deinen Mitspielern."
+                                           : $"Einladungscode {code} kopiert – schick ihn deinen Mitspielern.", Tone.Good);
         }
 
-        static string _addresses;
-        static string LocalAddresses()
-        {
-            if (_addresses != null) return _addresses;
-            var list = new System.Collections.Generic.List<string>();
-            try
-            {
-                foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
-                {
-                    if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
-                    if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
-                    foreach (var a in ni.GetIPProperties().UnicastAddresses)
-                        if (a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork) list.Add(a.Address.ToString());
-                }
-            }
-            catch (Exception) { }
-            if (list.Count > 3) list.RemoveRange(3, list.Count - 3);
-            return _addresses = list.Count > 0 ? "IP " + string.Join(" / ", list) : "IP: siehe Netzwerkeinstellungen";
-        }
 
         static string OnOff(bool on) => on ? "An" : "Aus";
 

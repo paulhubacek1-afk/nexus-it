@@ -81,6 +81,86 @@ namespace NexusIT.Tests
         }
 
         [Test]
+        public void ClientJoinsOverALinkInsteadOfTcp()
+        {
+            using (var s = new Session())
+            {
+                var (hostSide, clientSide) = MemoryLink.Pair();
+                s.Host.Accept(hostSide);
+                var c = new NetClient(s.Content, Deserialize, "Relay-Rita", Build);
+                c.Connect(clientSide);
+                s.Pump(() => c.Status != NetClientStatus.Connecting, c);
+                Assert.AreEqual(NetClientStatus.Joined, c.Status, c.Error);
+                Assert.AreEqual(NetProtocol.StateHash(s.HostSim.State), NetProtocol.StateHash(c.Sim.State));
+
+                // Time and commands flow over the link like over TCP.
+                var job = s.HostSim.State.jobs.First(j => j.status == JobStatus.Offered);
+                c.SendCommand(Command.AcceptJob(job.id));
+                s.Pump(() => s.HostSim.State.jobs.First(j => j.id == job.id).status != JobStatus.Offered, c);
+                s.HostSim.AdvanceMinutes(30);
+                s.Host.AfterTick();
+                s.Settle(c);
+                Assert.AreEqual(NetProtocol.StateHash(s.HostSim.State), NetProtocol.StateHash(c.Sim.State));
+
+                // The host leaving reaches the client.
+                hostSide.Close();
+                s.Pump(() => c.Status != NetClientStatus.Joined, c);
+                Assert.AreEqual(NetClientStatus.Failed, c.Status);
+                c.Dispose();
+            }
+        }
+
+        [Test]
+        public void SmallPacketsWithAFullSendWindowStillDeliverTheWholeSnapshot()
+        {
+            // Emulates a relay transport: unpaired links, the bytes move in 900-byte packets and at most 8 per pump.
+            using (var s = new Session())
+            {
+                var hostSide = new MemoryLink();
+                var clientSide = new MemoryLink();
+                s.Host.Accept(hostSide);
+                var c = new NetClient(s.Content, Deserialize, "Paula", Build);
+                c.Connect(clientSide);
+                int packets = 0;
+                void Move(MemoryLink from, MemoryLink to)
+                {
+                    for (int i = 0; i < 8; i++)
+                    {
+                        var part = from.TakeOutgoing(900);
+                        if (part == null) return;
+                        to.Deliver(part, 0, part.Length);
+                        packets++;
+                    }
+                }
+                var start = Now;
+                while (c.Status == NetClientStatus.Connecting)
+                {
+                    s.Host.Poll(Now);
+                    c.Poll(Now);
+                    Move(clientSide, hostSide);
+                    Move(hostSide, clientSide);
+                    if (Now - start > 10) Assert.Fail("Zeitüberschreitung.");
+                }
+                Assert.AreEqual(NetClientStatus.Joined, c.Status, c.Error);
+                Assert.Greater(packets, 4, "Der Spielstand sollte auf mehrere Pakete verteilt worden sein.");
+                Assert.AreEqual(NetProtocol.StateHash(s.HostSim.State), NetProtocol.StateHash(c.Sim.State));
+
+                // A packet the transport could not send goes back to the front and keeps the order.
+                var q = new MemoryLink();
+                q.Send(new byte[] { 1, 2, 3, 4 });
+                q.Send(new byte[] { 5 });
+                var p1 = q.TakeOutgoing(2);
+                q.ReturnOutgoing(p1);
+                Assert.AreEqual(5, q.PendingOut);
+                var all = new System.Collections.Generic.List<byte>();
+                for (byte[] part; (part = q.TakeOutgoing(3)) != null;) all.AddRange(part);
+                CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4, 5 }, all);
+                Assert.AreEqual(0, q.PendingOut);
+                c.Dispose();
+            }
+        }
+
+        [Test]
         public void ClientJoinsAndGetsTheHostState()
         {
             using (var s = new Session())

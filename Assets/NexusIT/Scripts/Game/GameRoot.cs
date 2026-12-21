@@ -65,6 +65,7 @@ namespace NexusIT.Game
         {
             StopHosting();
             if (Client != null) { Client.Dispose(); Client = null; }
+            RelayOnline.LeaveClient();
             if (Instance == this) Instance = null;
             Time.timeScale = 1f;
         }
@@ -89,6 +90,7 @@ namespace NexusIT.Game
         void Update()
         {
             double now = Time.unscaledTimeAsDouble;
+            RelayOnline.Pump(now);
             if (Host != null) Host.Poll(now);
             if (Client != null)
             {
@@ -252,6 +254,7 @@ namespace NexusIT.Game
             }
             Host.Info += msg => Notify(msg, Tone.Neutral);
             OnlineReach.Start(port); // asks the router (UPnP) in the background to forward the port
+            RelayOnline.StartHost(link => Host?.Accept(link)); // join code for friends anywhere
             Mode = NetMode.Host;
             NetChanged?.Invoke();
             Autosave();
@@ -264,6 +267,7 @@ namespace NexusIT.Game
             Host.Dispose();
             Host = null;
             OnlineReach.Stop();
+            RelayOnline.StopHost();
             if (Mode == NetMode.Host) Mode = NetMode.Offline;
             NetChanged?.Invoke();
         }
@@ -272,7 +276,9 @@ namespace NexusIT.Game
         public bool JoinOnline(string address, string playerName, out string error)
         {
             error = null;
-            if (!NetClient.ParseAddress(address, out var hostName, out var port)) { error = "Adresse ungültig. Beispiel: 192.168.0.20:7777 oder ein Einladungscode NX-…"; return false; }
+            bool relay = RelayOnline.LooksLikeJoinCode(address);
+            string hostName = null; int port = 0;
+            if (!relay && !NetClient.ParseAddress(address, out hostName, out port)) { error = "Eingabe ungültig. Beispiel: Beitritts-Code K7QX2M, 192.168.0.20:7777 oder NX-…"; return false; }
             if (Client != null) LeaveOnline(null, toTitle: false);
             StopHosting();
             LastNetMessage = null;
@@ -282,7 +288,8 @@ namespace NexusIT.Game
             Client.CommandRefused += (seq, reason) => { _loudSeqs.Remove(seq); Sfx.Play(SfxId.Error, 0.6f); Feedback?.Invoke(reason, Tone.Bad); };
             Client.PlayersChanged += () => NetChanged?.Invoke();
             Mode = NetMode.Client;
-            Client.Connect(hostName, port);
+            if (relay) Client.Connect(RelayOnline.Join(address));
+            else Client.Connect(hostName, port);
             NetChanged?.Invoke();
             return true;
         }
@@ -292,6 +299,7 @@ namespace NexusIT.Game
             if (Client == null) return;
             Client.Dispose();
             Client = null;
+            RelayOnline.LeaveClient();
             _loudSeqs.Clear();
             Mode = NetMode.Offline;
             LastNetMessage = reason;
