@@ -13,7 +13,9 @@ namespace NexusIT.Game
     {
         Canvas _canvas;
         Image _fade;
-        RectTransform _title, _pause, _slots, _settings, _ended, _newGame, _connect;
+        RectTransform _title, _pause, _slots, _settings, _ended, _newGame, _connect, _keys;
+        RectTransform _keyList;
+        TextMeshProUGUI _keyNote;
         TMP_InputField _nameInput, _addressInput;
         TextMeshProUGUI _connectStatus, _onlineStatus, _titleNote;
         Button _onlineBtn, _saveBtn, _loadBtn, _menuBtn;
@@ -74,7 +76,7 @@ namespace NexusIT.Game
             UiKit.Button(buttons, "NEXUS CONNECT", OpenConnect, 380, 58);
             UiKit.Button(buttons, "Einstellungen", () => OpenSettings(_title), 380, 58);
             UiKit.Button(buttons, "Beenden", Quit, 380, 58);
-            _prompt = UiKit.Label(_title, "Version", "Prototyp · Phase 9 · NEXUS CONNECT", 16, Palette.TextDim, TextAlignmentOptions.Center);
+            _prompt = UiKit.Label(_title, "Version", "Prototyp · Phase 11 · Feinschliff", 16, Palette.TextDim, TextAlignmentOptions.Center);
             _prompt.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(800, 30));
 
             // ---------------- New game: company name
@@ -137,13 +139,38 @@ namespace NexusIT.Game
 
             // ---------------- Settings
             _settings = Screen(root, "Settings", 0.8f);
-            var setBox = Box(_settings, new Vector2(760, 470), "EINSTELLUNGEN");
+            var setBox = Box(_settings, new Vector2(820, 710), "EINSTELLUNGEN");
             UiKit.Slider(setBox, "Musik", Music.MusicVolume, Music.SetVolume);
             UiKit.Slider(setBox, "Effekte", Sfx.SfxVolume, v => Sfx.SetVolumes(v, Sfx.AmbienceVolume));
             UiKit.Slider(setBox, "Atmosphäre", Sfx.AmbienceVolume, v => Sfx.SetVolumes(Sfx.SfxVolume, v));
             UiKit.Slider(setBox, "Mausempfindlichkeit", Mathf.InverseLerp(0.02f, 0.3f, FirstPersonController.MouseSensitivity),
                 v => FirstPersonController.SetSensitivity(Mathf.Lerp(0.02f, 0.3f, v)));
+            var gfxHead = UiKit.Label(setBox, "GfxHead", "GRAFIK & ANZEIGE", 20, Palette.Accent, TextAlignmentOptions.Left, FontStyles.Bold);
+            UiKit.Size(gfxHead, -1, 34);
+            var rowA = OptionRow(setBox);
+            Toggle(rowA, () => "Grafik: " + GameSettings.QualityNames[GameSettings.Quality], () => GameSettings.SetQuality((GameSettings.Quality + 1) % 3));
+            Toggle(rowA, () => "Vollbild: " + OnOff(GameSettings.Fullscreen), () => GameSettings.SetFullscreen(!GameSettings.Fullscreen));
+            var rowB = OptionRow(setBox);
+            Toggle(rowB, () => "VSync: " + OnOff(GameSettings.VSync), () => GameSettings.SetVSync(!GameSettings.VSync));
+            Toggle(rowB, () => "FPS-Anzeige: " + OnOff(GameSettings.ShowFps), () => GameSettings.SetShowFps(!GameSettings.ShowFps));
+            var rowC = OptionRow(setBox);
+            Toggle(rowC, () => "Erste Schritte: " + OnOff(GameSettings.ShowTips), () => GameSettings.SetShowTips(!GameSettings.ShowTips));
+            UiKit.Button(rowC, "Tastenbelegung …", OpenKeys, 360, 52).GetComponentInChildren<TextMeshProUGUI>().fontSize = 21;
+            var gfxNote = UiKit.Label(setBox, "GfxNote", "„Niedrig“: geringere Auflösung, kürzere Schatten, ohne Nachbearbeitung – für schwächere PCs.", 17, Palette.TextDim, TextAlignmentOptions.Center);
+            UiKit.Size(gfxNote, -1, 28);
             UiKit.Button(setBox, "Fertig", () => { PlayerPrefs.Save(); Show(_returnTo); }, 380, 52, accent: true);
+
+            // ---------------- Key bindings
+            _keys = Screen(root, "Keys", 0.8f);
+            var keyBox = Box(_keys, new Vector2(820, 730), "TASTENBELEGUNG");
+            _keyNote = UiKit.Label(keyBox, "Note", "", 18, Palette.TextDim, TextAlignmentOptions.Center);
+            UiKit.Size(_keyNote, -1, 30);
+            _keyList = UiKit.Rect(keyBox, "List");
+            UiKit.VList(_keyList, 8);
+            UiKit.Size(_keyList, -1, 9 * 56);
+            var keyRow = OptionRow(keyBox);
+            UiKit.Button(keyRow, "Standard", () => { NexusInput.ResetBindings(); RebuildKeys(); }, 360, 52);
+            UiKit.Button(keyRow, "Zurück", () => { if (!NexusInput.Rebinding) Show(_settings); }, 360, 52, accent: true);
 
             // ---------------- Ended (insolvency)
             _ended = Screen(root, "Ended", 0.85f);
@@ -240,7 +267,7 @@ namespace NexusIT.Game
 
         void HideAll()
         {
-            foreach (var s in new[] { _title, _pause, _slots, _settings, _ended, _newGame, _connect }) s.gameObject.SetActive(false);
+            foreach (var s in new[] { _title, _pause, _slots, _settings, _ended, _newGame, _connect, _keys }) s.gameObject.SetActive(false);
         }
 
         void Show(RectTransform screen)
@@ -414,6 +441,53 @@ namespace NexusIT.Game
             catch (Exception) { }
             if (list.Count > 3) list.RemoveRange(3, list.Count - 3);
             return _addresses = list.Count > 0 ? "IP " + string.Join(" / ", list) : "IP: siehe Netzwerkeinstellungen";
+        }
+
+        static string OnOff(bool on) => on ? "An" : "Aus";
+
+        RectTransform OptionRow(RectTransform box)
+        {
+            var row = UiKit.Rect(box, "Row");
+            UiKit.HList(row, 20, 0, TextAnchor.MiddleCenter);
+            UiKit.Size(row, -1, 52);
+            return row;
+        }
+
+        /// <summary>A button that shows its current value and changes it on click.</summary>
+        void Toggle(RectTransform row, System.Func<string> label, System.Action change)
+        {
+            Button b = null;
+            b = UiKit.Button(row, label(), () => { change(); UiKit.SetButtonLabel(b, label()); }, 360, 52);
+            b.GetComponentInChildren<TextMeshProUGUI>().fontSize = 21;
+        }
+
+        void OpenKeys()
+        {
+            RebuildKeys();
+            Show(_keys);
+        }
+
+        void RebuildKeys()
+        {
+            UiKit.Clear(_keyList);
+            _keyNote.text = "Taste anklicken, dann die neue drücken – Esc bricht ab. Gamepad bleibt fest.";
+            foreach (var e in NexusInput.Rebindable)
+            {
+                var entry = e;
+                var row = UiKit.Rect(_keyList, "Key_" + e.label);
+                UiKit.HList(row, 20, 0, TextAnchor.MiddleCenter);
+                UiKit.Size(row, -1, 48);
+                var l = UiKit.Label(row, "Label", e.label, 22, Palette.Text, TextAlignmentOptions.MidlineLeft);
+                UiKit.Size(l, 360, 48);
+                Button b = null;
+                b = UiKit.Button(row, e.KeyLabel, () =>
+                {
+                    if (NexusInput.Rebinding) return;
+                    UiKit.SetButtonLabel(b, "…");
+                    _keyNote.text = $"Neue Taste für „{entry.label}“ drücken …";
+                    NexusInput.StartRebind(entry, RebuildKeys);
+                }, 220, 48);
+            }
         }
 
         void OpenSettings(RectTransform returnTo)

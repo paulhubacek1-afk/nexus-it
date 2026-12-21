@@ -91,10 +91,13 @@ aus den echten Dateien gerendert wird, Export auf die Festplatte und Öffnen im 
 Offen für später: Bilder aus einer kleinen Bibliothek, JavaScript-Aufträge mit Sandbox, Float/Grid in der Vorschau,
 Mitarbeiter, die Websites bauen, Hosting-Verträge mit monatlicher Zahlung.
 
-## Phase 11 – Feinschliff (geplant)
+## Phase 11 – Feinschliff ✅
 
-Balancing mit echten Spieltests, bessere Modelle statt Boxen, Einstellungen (Tastenbelegung), Tutorial-Hinweise,
-Leistung auf schwächeren PCs, Fehlerbehebungen aus Rückmeldungen.
+Erste-Schritte-Anleitung für den ersten Auftrag, frei belegbare Tasten (Tastatur), Grafikstufen für schwächere PCs,
+Vollbild/Fenster, VSync und FPS-Anzeige.
+
+Offen für später: Balancing mit echten Spieltests, echte 3D-Modelle statt Boxen, Gamepad-Belegung, freie Wahl der
+Auflösung, Fehlerbehebungen aus Rückmeldungen.
 
 ## Bekannte offene Punkte
 

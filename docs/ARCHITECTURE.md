@@ -169,3 +169,17 @@ Es wird nichts auf den Rechnern der Spieler überwacht.
   - Der Editor ist ein `TMP_InputField` mit unsichtbarem Text. Darüber liegt als Kind derselbe Text gefärbt und
     scrollt mit; die Zeilennummern folgen der Scrollposition.
   - Prüfung und Vorschau laufen 0,35 s nach der letzten Eingabe.
+
+## Feinschliff (Phase 11)
+
+- `Core/Tutorial.cs`: `Tutorial.Step(sim, playerId)` leitet den nächsten Schritt nur aus dem Spielstand ab und
+  speichert nichts. Tasten stehen als `{E}`, `{F}`, `{R}` im Text. `TutorialTests` lässt einen Bot nur den Anweisungen
+  folgen.
+- `Game/NexusInput.cs`: `Rebindable` listet die änderbaren Tastatur-Bindungen.
+  - `StartRebind` nutzt `PerformInteractiveRebinding`; ist die Taste schon vergeben, wird getauscht.
+  - Die Belegung wird als JSON in den PlayerPrefs (`nx_binds`) gespeichert.
+  - `KeyName` und `Fill` liefern die aktuellen Tastennamen für alle Texte; `BindingsVersion` meldet Änderungen.
+- `Game/GameSettings.cs`: Grafikstufe, Vollbild, VSync, FPS-Anzeige, Tipps.
+  - Die Stufen ändern eine zur Laufzeit erzeugte Kopie des URP-Assets (`QualitySettings.renderPipeline`):
+    Renderskalierung, Schattenweite und -auflösung.
+  - Die Nachbearbeitung wird pro Kamera umgeschaltet.

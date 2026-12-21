@@ -245,6 +245,7 @@ namespace NexusIT.Game
 
         void Note(string text)
         {
+            text = NexusInput.Fill(text);
             var t = UiKit.Label(_content, "Note", text, 19, Palette.TextDim);
             UiKit.Size(t, -1, Mathf.Max(30, t.GetPreferredValues(text, 1370, 0).y + 6));
         }
@@ -295,7 +296,7 @@ namespace NexusIT.Game
             if (running == 0) Note("Keine laufenden Aufträge. Nimm oben eine Anfrage an – das Gerät landet im Eingangsregal neben dem Tor.");
 
             Section("So funktioniert's");
-            Note("1. Auftrag annehmen  2. PC aus dem Eingangsregal zur Werkbank tragen  3. Diagnose-Stick [F], Seitenwand [E], defekte Teile ausbauen und neue einbauen  " +
+            Note("1. Auftrag annehmen  2. PC aus dem Eingangsregal zur Werkbank tragen  3. Diagnose-Stick [{F}], Seitenwand [{E}], defekte Teile ausbauen und neue einbauen  " +
                  "4. Software an der Werkbank-Tastatur  5. Netzschalter: Funktionstest  6. Ins Abholregal stellen – der Kunde zahlt. Schnelle Arbeit gibt Bonus und Ruf.");
         }
 
@@ -412,7 +413,7 @@ namespace NexusIT.Game
             }
 
             Section("Einrichtung");
-            Note("Möbel kaufst du hier und stellst sie im Anbau auf: Den Boden anschauen, [R] dreht, [E] stellt auf, [F] bricht ab. " +
+            Note("Möbel kaufst du hier und stellst sie im Anbau auf: Den Boden anschauen, [{R}] dreht, [{E}] stellt auf, [{F}] bricht ab. " +
                  $"Der Durchgang zur Garage bleibt frei. Abbauen bringt {Balance.FurnitureRefundPercent} % zurück.");
             foreach (var f in sim.Content.furniture)
             {
@@ -434,7 +435,7 @@ namespace NexusIT.Game
             }
 
             Section("Netzwerk & Server");
-            Note("Gekaufte Geräte liegen im Inventar. Am Rack: freien Einschub anschauen, [E] Server bzw. [F] Switch einbauen. " +
+            Note("Gekaufte Geräte liegen im Inventar. Am Rack: freien Einschub anschauen, [{E}] Server bzw. [{F}] Switch einbauen. " +
                  $"Dann ein Patchkabel ({Money.Format(Balance.CableCostCents)}) vom Gerät zum Glasfaser-Router an der Wand stecken – oder über einen Switch, wenn die {Balance.RouterPorts} Router-Ports nicht reichen.");
             foreach (var d in sim.Content.devices)
             {

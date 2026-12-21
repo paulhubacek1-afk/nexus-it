@@ -93,7 +93,7 @@ namespace NexusIT.Game
             var parts = new StringBuilder($"<color={Palette.Rich(Palette.TextDim)}>TEILE</color>\n");
             if (stacks.Count == 0) parts.Append($"  <color={Palette.Rich(Palette.TextDim)}>keine – im Teilehandel am Terminal kaufen</color>\n");
             foreach (var kv in stacks) parts.Append($"  {kv.Value}×  {kv.Key}\n");
-            parts.Append($"\n<color={Palette.Rich(Palette.TextDim)}>Defekte Teile kauft der Schrotthändler (Schrottkiste).\nTeile werden an offenen Steckplätzen mit E eingebaut.</color>");
+            parts.Append($"\n<color={Palette.Rich(Palette.TextDim)}>Defekte Teile kauft der Schrotthändler (Schrottkiste).\nTeile werden an offenen Steckplätzen mit {NexusInput.KeyName(InteractKey.Primary)} eingebaut.</color>");
             _parts.text = parts.ToString();
         }
     }

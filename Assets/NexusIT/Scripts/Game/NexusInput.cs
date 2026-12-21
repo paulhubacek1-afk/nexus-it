@@ -64,6 +64,136 @@ namespace NexusIT.Game
             Pause = _map.AddAction("Pause", InputActionType.Button);
             Pause.AddBinding("<Keyboard>/escape");
             Pause.AddBinding("<Gamepad>/start");
+
+            string saved = PlayerPrefs.GetString(PrefsKey, "");
+            if (!string.IsNullOrEmpty(saved))
+            {
+                try { _map.LoadBindingOverridesFromJson(saved); }
+                catch (System.Exception e) { Debug.LogWarning("Tastenbelegung konnte nicht geladen werden: " + e.Message); _map.RemoveAllBindingOverrides(); }
+            }
+            Rebindable = new[]
+            {
+                new RebindEntry("Interagieren 1", Primary, KeyboardBinding(Primary)),
+                new RebindEntry("Interagieren 2", Secondary, KeyboardBinding(Secondary)),
+                new RebindEntry("Interagieren 3", Tertiary, KeyboardBinding(Tertiary)),
+                new RebindEntry("Inventar", Inventory, KeyboardBinding(Inventory)),
+                new RebindEntry("Sprinten", Sprint, KeyboardBinding(Sprint)),
+                new RebindEntry("Vorwärts", Move, 1),
+                new RebindEntry("Rückwärts", Move, 2),
+                new RebindEntry("Links", Move, 3),
+                new RebindEntry("Rechts", Move, 4),
+            };
+        }
+
+        // ------------------------------------------------------------------ key rebinding
+
+        const string PrefsKey = "nx_binds";
+
+        /// <summary>One keyboard binding the player may change (gamepad bindings stay fixed).</summary>
+        public sealed class RebindEntry
+        {
+            public readonly string label;
+            public readonly InputAction action;
+            public readonly int bindingIndex;
+            public RebindEntry(string label, InputAction action, int bindingIndex) { this.label = label; this.action = action; this.bindingIndex = bindingIndex; }
+            public string Path => action.bindings[bindingIndex].effectivePath;
+            public string KeyLabel => NexusInput.Label(action, bindingIndex);
+        }
+
+        public static RebindEntry[] Rebindable { get; private set; }
+        /// <summary>Bumped whenever a binding changes, so texts that show keys can refresh.</summary>
+        public static int BindingsVersion { get; private set; }
+        public static bool Rebinding => _op != null;
+
+        static InputActionRebindingExtensions.RebindingOperation _op;
+
+        static int KeyboardBinding(InputAction a)
+        {
+            for (int i = 0; i < a.bindings.Count; i++)
+                if (!a.bindings[i].isComposite && a.bindings[i].path.StartsWith("<Keyboard>")) return i;
+            return 0;
+        }
+
+        static string Label(InputAction a, int index)
+        {
+            string s = a.GetBindingDisplayString(index, InputBinding.DisplayStringOptions.DontIncludeInteractions);
+            // Some keys (Tab, Space) come back as the character itself; use the key's name instead.
+            if (string.IsNullOrWhiteSpace(s) || s.Length == 1 && char.IsControl(s[0]))
+                s = InputControlPath.ToHumanReadableString(a.bindings[index].effectivePath, InputControlPath.HumanReadableStringOptions.OmitDevice);
+            return string.IsNullOrWhiteSpace(s) ? "?" : s.Trim().ToUpperInvariant();
+        }
+
+        /// <summary>Key shown in prompts for an interaction key (E, F, R by default).</summary>
+        public static string KeyName(InteractKey k)
+        {
+            if (_map == null) Build();
+            return k == InteractKey.Primary ? Rebindable[0].KeyLabel : k == InteractKey.Secondary ? Rebindable[1].KeyLabel : Rebindable[2].KeyLabel;
+        }
+
+        /// <summary>Replaces {E}, {F}, {R}, {INV} and {MOVE} in a text with the keys currently bound.</summary>
+        public static string Fill(string text)
+        {
+            if (string.IsNullOrEmpty(text) || text.IndexOf('{') < 0) return text;
+            if (_map == null) Build();
+            return text.Replace("{E}", KeyName(InteractKey.Primary)).Replace("{F}", KeyName(InteractKey.Secondary))
+                       .Replace("{R}", KeyName(InteractKey.Tertiary)).Replace("{INV}", Rebindable[3].KeyLabel)
+                       .Replace("{MOVE}", Rebindable[5].KeyLabel + Rebindable[7].KeyLabel + Rebindable[6].KeyLabel + Rebindable[8].KeyLabel);
+        }
+
+        /// <summary>Waits for the next key and binds it. Esc cancels. A key used elsewhere swaps places with this one.</summary>
+        public static void StartRebind(RebindEntry entry, System.Action done)
+        {
+            if (_map == null) Build();
+            if (_op != null) return;
+            string before = entry.Path;
+            _map.Disable();
+            _op = entry.action.PerformInteractiveRebinding(entry.bindingIndex)
+                .WithControlsHavingToMatchPath("<Keyboard>")
+                .WithCancelingThrough("<Keyboard>/escape")
+                .WithExpectedControlType("Key")
+                .OnMatchWaitForAnother(0.05f)
+                .OnComplete(op => { Finish(); SwapDuplicate(entry, before); Save(); done?.Invoke(); })
+                .OnCancel(op => { Finish(); done?.Invoke(); });
+            _op.Start();
+        }
+
+        static void Finish()
+        {
+            _op?.Dispose();
+            _op = null;
+            _map.Enable();
+            BindingsVersion++;
+        }
+
+        static void SwapDuplicate(RebindEntry changed, string oldPath)
+        {
+            foreach (var other in Rebindable)
+                if (other != changed && other.Path == changed.Path)
+                    other.action.ApplyBindingOverride(other.bindingIndex, oldPath);
+        }
+
+        /// <summary>Binds a key directly (used by tests; the menu goes through <see cref="StartRebind"/>).</summary>
+        public static void Bind(RebindEntry entry, string path)
+        {
+            string before = entry.Path;
+            entry.action.ApplyBindingOverride(entry.bindingIndex, path);
+            SwapDuplicate(entry, before);
+            BindingsVersion++;
+            Save();
+        }
+
+        public static void ResetBindings()
+        {
+            if (_map == null) Build();
+            _map.RemoveAllBindingOverrides();
+            BindingsVersion++;
+            Save();
+        }
+
+        static void Save()
+        {
+            PlayerPrefs.SetString(PrefsKey, _map.SaveBindingOverridesAsJson());
+            PlayerPrefs.Save();
         }
 
         public static bool AnyKeyThisFrame()

@@ -109,15 +109,15 @@ namespace NexusIT.Game
                 _ghost.gameObject.SetActive(true);
                 _ghost.SetPositionAndRotation(AnnexGrid.FootprintCenter(_cx, _cz, sx, sz) + Vector3.up * 0.005f, AnnexGrid.Rotation(_rot));
                 Tint(_valid);
-                Hint = _valid
-                    ? $"{def.name} ({Money.Format(def.priceCents)})  ·  [E] aufstellen  ·  [R] drehen  ·  [F] abbrechen"
-                    : $"<color={Palette.Rich(Palette.Warning)}>{reason}</color>  ·  [R] drehen  ·  [F] abbrechen";
+                Hint = NexusInput.Fill(_valid
+                    ? $"{def.name} ({Money.Format(def.priceCents)})  ·  [{{E}}] aufstellen  ·  [{{R}}] drehen  ·  [{{F}}] abbrechen"
+                    : $"<color={Palette.Rich(Palette.Warning)}>{reason}</color>  ·  [{{R}}] drehen  ·  [{{F}}] abbrechen");
             }
             else
             {
                 _valid = false;
                 _ghost.gameObject.SetActive(false);
-                Hint = $"{def.name}: Schau auf den Boden im Anbau  ·  [F] abbrechen";
+                Hint = NexusInput.Fill($"{def.name}: Schau auf den Boden im Anbau  ·  [{{F}}] abbrechen");
             }
 
             if (NexusInput.Primary.WasPressedThisFrame()) Confirm();

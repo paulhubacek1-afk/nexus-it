@@ -7,7 +7,7 @@ Du nimmst Reparaturaufträge an, findest den Fehler, tauschst Teile, lieferst au
 
 ![Werkbank nach bestandenem Funktionstest](docs/img/werkbank.png)
 
-## Stand: Phase 10 – Webstudio
+## Stand: Phase 11 – Feinschliff
 
 Was jetzt im Spiel steckt:
 
@@ -66,6 +66,9 @@ Was jetzt im Spiel steckt:
 - **Webstudio (ab Level 3)**: Websites für Betriebe aus der Gegend selbst in HTML und CSS schreiben – im eigenen Editor
   mit Syntax-Hervorhebung, Dateien, Konsole mit Zeilennummern, Prüfliste der Kundenwünsche und einer Vorschau, die aus
   den echten Dateien gerendert wird. Die Dateien liegen auch auf der Festplatte und lassen sich im Browser öffnen.
+- **Erste Schritte**: Bis zum ersten ausgelieferten Auftrag zeigt eine Karte immer den nächsten Handgriff.
+- **Einstellungen**: Lautstärken, Maus, Grafikstufe (Niedrig/Mittel/Hoch), Vollbild, VSync, FPS-Anzeige und
+  frei belegbare Tasten.
 - Einzelspieler komplett **offline** spielbar. Keine Konten, keine kostenpflichtigen Dienste – auch nicht für den Koop.
 
 ![Renovierte Garage](docs/img/garage-renoviert.png)
@@ -88,6 +91,12 @@ Was jetzt im Spiel steckt:
 
 ![Beitreten im Hauptmenü, mit Fehlermeldung bei falscher Adresse](docs/img/nexus-connect.png)
 
+![Erste Schritte: die Karte zeigt den nächsten Handgriff](docs/img/erste-schritte.png)
+
+![Einstellungen mit Grafik und Anzeige](docs/img/einstellungen.png)
+
+![Tastenbelegung](docs/img/tastenbelegung.png)
+
 ![NEXUS WEBSTUDIO: Code, Prüfliste und Vorschau einer fertigen Kundenseite](docs/img/webstudio.png)
 
 ![Konsole mit Fehlern und Zeilennummern](docs/img/webstudio-fehler.png)
@@ -95,6 +104,8 @@ Was jetzt im Spiel steckt:
 ![Dieselben Dateien im echten Browser](docs/img/webstudio-browser.png)
 
 ## Steuerung
+
+Standardbelegung; die Tastatur-Tasten lassen sich unter Einstellungen → *Tastenbelegung* ändern.
 
 | Taste | Aktion |
 |---|---|

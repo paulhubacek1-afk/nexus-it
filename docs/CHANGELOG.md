@@ -1,5 +1,61 @@
 # Changelog
 
+## Phase 11 – Feinschliff (2026-12-21)
+
+### Neu
+
+- **Erste Schritte:** Bis zum ersten ausgelieferten Auftrag zeigt eine Karte unter dem Firmenkasten immer den
+  nächsten Handgriff (8 Schritte), zum Beispiel:
+  - Auftrag annehmen und den PC aus dem Eingangsregal holen.
+  - Auf die Werkbank stellen, Diagnose, Seitenwand ab.
+  - Defektes Teil ausbauen (bei der CPU erst den Kühler), Ersatz kaufen bzw. einbauen.
+  - Software reparieren, Seitenwand zu, Funktionstest, Abholregal.
+
+  Die Karte liest alles aus dem Spielstand ab: Sie funktioniert auch mit geladenen Spielständen und im Koop.
+  Abschaltbar unter Einstellungen → *Erste Schritte*.
+- **Tastenbelegung** (Einstellungen → *Tastenbelegung …*):
+  - Änderbar sind die drei Interaktionstasten, Inventar, Sprinten und die Laufrichtungen.
+  - Ist eine Taste schon belegt, tauschen die beiden Aktionen ihre Tasten. *Standard* stellt alles zurück.
+  - Alle Tastenhinweise im Spiel zeigen die aktuelle Belegung: Hinweise am Fadenkreuz, Hilfezeile, Bau-Modus,
+    Terminal-Texte und die Erste-Schritte-Karte.
+  - Die Gamepad-Belegung bleibt fest.
+- **Grafik & Anzeige:**
+  - Qualitätsstufen *Niedrig / Mittel / Hoch*. *Niedrig* rendert mit 75 % Auflösung, Schatten nur bis 12 m mit
+    512er-Schattenkarte und ohne Nachbearbeitung; *Mittel* rendert mit 90 % Auflösung und Schatten bis 25 m.
+  - Weitere Schalter: Vollbild/Fenster, VSync (aus: Limit 240 FPS) und FPS-Anzeige.
+  - Die Stufen ändern nur eine Kopie der Render-Einstellungen; die Projektdatei bleibt unberührt.
+
+### Geändert
+
+- Feste Bildrate von 144 FPS entfernt; jetzt entscheidet VSync.
+- Versionszeile im Hauptmenü stimmt wieder (stand noch auf Phase 9).
+
+### Getestet
+
+- **7 neue Tests**, davon 6 Durchläufe mit verschiedenen Spielständen: Ein Bot macht nur, was die Erste-Schritte-Karte
+  sagt, und liefert damit jedes Mal den ersten Auftrag aus. Er bleibt nie hängen und wird nie zu einem unmöglichen
+  Schritt geschickt. Insgesamt 115 Core-Tests (dotnet) und 110 Unity-Tests bestanden.
+- **Im Spiel (Editor, Play Mode):**
+  - Neues Spiel: Die Karte zeigt Schritt 1. Nach Annehmen, Aufheben und Abstellen zeigt sie Schritt 4 („F halten“).
+  - Einstellungsmenü und Tastenbelegungs-Bildschirm angesehen.
+  - Über das Menü Inventar auf K gelegt (Klick, Tastendruck simuliert): Die Hilfezeile zeigt K.
+  - Interagieren auf Q gelegt: Ein simulierter Q-Druck löst die Aktion aus, E gehört jetzt zur zweiten Taste, F zu keiner.
+  - Belegung bleibt gespeichert, *Standard* setzt sie zurück.
+  - Grafik „Niedrig“ und „Hoch“ umgeschaltet: Werte und Nachbearbeitung wechseln, das URP-Asset im Projekt
+    bleibt unverändert.
+- Windows-Build erstellt.
+- **Nicht getestet:**
+  - Vollbild/Fenster wechselt nur im fertigen Spiel und wurde nicht ausprobiert.
+  - Echte Bildraten auf schwachen PCs: Die Cloud-Umgebung rendert in Software, ihre FPS-Werte sagen nichts.
+  - Tastenbelegung mit echter Tastatur unter Windows und mit anderen Tastaturlayouts.
+
+### Noch offen
+
+- Balancing mit echten Spieltests.
+- Bessere 3D-Modelle statt Boxen.
+- Gamepad-Belegung ändern.
+- Auflösung frei wählen.
+
 ## Phase 10 – Webstudio (2026-12-21)
 
 ### Neu

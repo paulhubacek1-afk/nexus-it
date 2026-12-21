@@ -56,9 +56,9 @@ namespace NexusIT.Game
             Instance = this;
             Content = contentAsset != null ? contentAsset.Get() : DefaultContent.Build();
             NexusInput.Enable();
+            GameSettings.Load();
             if (GetComponent<NetPresence>() == null) gameObject.AddComponent<NetPresence>();
             if (FindAnyObjectByType<WebStudioUI>() == null) new GameObject("WebStudio").AddComponent<WebStudioUI>();
-            Application.targetFrameRate = 144;
         }
 
         void OnDestroy()
@@ -71,6 +71,7 @@ namespace NexusIT.Game
 
         System.Collections.IEnumerator Start()
         {
+            GameSettings.ApplyCameras();
             SetShell(ShellState.Title);
             // Optional: "NexusIT.exe -connect 192.168.0.20:7777 -name Ben" joins a host right after the intro.
             var args = Environment.GetCommandLineArgs();

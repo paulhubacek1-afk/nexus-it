@@ -27,6 +27,10 @@ namespace NexusIT.Game
         int _lastDay = -1;
         bool _wasPlaying;
         TextMeshProUGUI _online;
+        RectTransform _tipBox;
+        TextMeshProUGUI _tipTitle, _tipText, _help, _fps;
+        int _tipStep = -1, _helpVersion = -1;
+        float _fpsTimer, _fpsFrames;
         TextMeshProUGUI _company, _money, _clock, _rent, _level, _rep, _goal, _prompt, _promptTitle, _promptSub, _carry;
         Image _xpFill, _crosshair, _holdRing, _flash;
         RectTransform _toastRoot, _banner, _floatRoot;
@@ -152,8 +156,23 @@ namespace NexusIT.Game
             _carry = UiKit.Label(root, "Carry", "", 20, Palette.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
             _carry.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 96), new Vector2(1500, 30));
 
+            // "Erste Schritte" card under the company card (until the first job is delivered)
+            var tip = UiKit.Panel(root, "FirstSteps", Palette.PanelBg);
+            _tipBox = tip.rectTransform;
+            _tipBox.Anchor(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -250), new Vector2(430, 120));
+            UiKit.Border(tip, Palette.Accent, 2f);
+            _tipTitle = UiKit.Label(tip.transform, "Title", "", 17, Palette.Accent, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+            _tipTitle.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(18, -12), new Vector2(-36, 24));
+            _tipText = UiKit.Label(tip.transform, "Text", "", 19, Palette.Text, TextAlignmentOptions.TopLeft);
+            _tipText.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(18, -40), new Vector2(-36, 80));
+            tip.gameObject.SetActive(false);
+
+            // FPS counter (Einstellungen → Anzeige)
+            _fps = UiKit.Label(root, "Fps", "", 16, Palette.TextDim, TextAlignmentOptions.Top);
+            _fps.rectTransform.Anchor(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(200, 24));
+
             // Help line
-            var help = UiKit.Label(root, "Help", "WASD bewegen · Maus umsehen · E/F/R interagieren · TAB Inventar · ESC Pause", 16, Palette.TextDim, TextAlignmentOptions.Bottom);
+            var help = _help = UiKit.Label(root, "Help", "", 16, Palette.TextDim, TextAlignmentOptions.Bottom);
             help.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 8), new Vector2(980, 24));
 
             // Toasts (right side)
@@ -294,6 +313,8 @@ namespace NexusIT.Game
             if (c.level >= 2 && sim.XpAvailable > 0) _rep.text += $"   <color={Palette.Rich(Palette.Accent)}>{sim.XpAvailable} XP frei</color>";
 
             _goal.text = GoalText(sim);
+            UpdateFirstSteps(sim, root);
+            UpdateFpsAndHelp();
 
             // Carrying
             ComputerState carried = null;
@@ -301,8 +322,8 @@ namespace NexusIT.Game
             var cable = CableController.Instance;
             if (BuildModeController.Active) _carry.text = BuildModeController.Instance.Hint ?? "";
             else if (cable != null && cable.HasPending)
-                _carry.text = $"Patchkabel von {sim.DeviceName(cable.PendingDevice)} Port {cable.PendingPort + 1} in der Hand  –  an einem freien Port mit E einstecken  ·  [R] fallen lassen";
-            else _carry.text = carried != null ? $"Du trägst: {root.Content.Model(carried.modelId)?.name}  –  an einem freien Platz mit E abstellen" : "";
+                _carry.text = $"Patchkabel von {sim.DeviceName(cable.PendingDevice)} Port {cable.PendingPort + 1} in der Hand  –  an einem freien Port mit {NexusInput.KeyName(InteractKey.Primary)} einstecken  ·  [{NexusInput.KeyName(InteractKey.Tertiary)}] fallen lassen";
+            else _carry.text = carried != null ? $"Du trägst: {root.Content.Model(carried.modelId)?.name}  –  an einem freien Platz mit {NexusInput.KeyName(InteractKey.Primary)} abstellen" : "";
 
             UpdatePrompt();
         }
@@ -317,6 +338,46 @@ namespace NexusIT.Game
         {
             int full = Mathf.Clamp(Mathf.RoundToInt(rep / 20f), 0, 5);
             return $"<color={Palette.Rich(Palette.Accent)}>{new string('■', full)}</color><color={Palette.Rich(Palette.TextDim)}>{new string('□', 5 - full)}</color>";
+        }
+
+        void UpdateFirstSteps(Simulation sim, GameRoot root)
+        {
+            var step = GameSettings.ShowTips ? Tutorial.Step(sim, root.LocalPlayerId) : default;
+            bool show = step.Active && root.Shell == ShellState.Playing;
+            if (_tipBox.gameObject.activeSelf != show) _tipBox.gameObject.SetActive(show);
+            if (!show) { _tipStep = -1; return; }
+            string text = NexusInput.Fill(step.text);
+            _tipTitle.text = $"ERSTE SCHRITTE  <color={Palette.Rich(Palette.TextDim)}>{step.index}/{Tutorial.Steps}</color>";
+            if (_tipText.text != text)
+            {
+                _tipText.text = text;
+                float h = _tipText.GetPreferredValues(text, 394, 0).y;
+                _tipText.rectTransform.sizeDelta = new Vector2(-36, h + 4);
+                _tipBox.sizeDelta = new Vector2(430, h + 56);
+                if (_tipStep >= 0 && step.index != _tipStep)
+                {
+                    Sfx.Play(SfxId.Click);
+                    StartCoroutine(Ease.Tween(0.35f, k => { if (_tipBox) _tipBox.localScale = Vector3.one * (1f + 0.06f * (1f - k)); }, Ease.OutCubic));
+                }
+                _tipStep = step.index;
+            }
+        }
+
+        void UpdateFpsAndHelp()
+        {
+            if (_helpVersion != NexusInput.BindingsVersion)
+            {
+                _helpVersion = NexusInput.BindingsVersion;
+                _help.text = NexusInput.Fill("{MOVE} bewegen · Maus umsehen · {E}/{F}/{R} interagieren · {INV} Inventar · ESC Pause");
+            }
+            if (!GameSettings.ShowFps) { if (_fps.text.Length > 0) _fps.text = ""; return; }
+            _fpsFrames++;
+            _fpsTimer += Time.unscaledDeltaTime;
+            if (_fpsTimer >= 0.5f)
+            {
+                _fps.text = $"{Mathf.RoundToInt(_fpsFrames / _fpsTimer)} FPS";
+                _fpsFrames = 0; _fpsTimer = 0;
+            }
         }
 
         static string GoalText(Simulation sim)

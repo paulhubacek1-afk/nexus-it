@@ -17,7 +17,7 @@ namespace NexusIT.Game
         public static InteractOption Make(InteractKey key, string label, Action action, float hold = 0f, bool enabled = true) =>
             new InteractOption { key = key, label = label, action = action, holdSeconds = hold, enabled = enabled };
 
-        public static string KeyName(InteractKey k) => k == InteractKey.Primary ? "E" : k == InteractKey.Secondary ? "F" : "R";
+        public static string KeyName(InteractKey k) => NexusInput.KeyName(k);
     }
 
     /// <summary>Anything the player can aim at and use. Options are rebuilt every frame from the live state.</summary>
