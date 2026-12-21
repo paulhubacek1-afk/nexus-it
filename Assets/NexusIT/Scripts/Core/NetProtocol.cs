@@ -14,7 +14,8 @@ namespace NexusIT.Core
     public static class NetProtocol
     {
         /// <summary>Bump whenever a message layout or the simulation rules change in a way that breaks sync.</summary>
-        public const int Version = 2;
+        // Repair validation and queued returns change replayed simulation state.
+        public const int Version = 3;
         public const int DefaultPort = 7777;
         public const int MaxPlayers = 4;               // host included
         public const int MaxClientFrame = 64 * 1024;   // clients send small messages; the largest is a saved web file

@@ -36,6 +36,17 @@ namespace NexusIT.Core
                 if (j.faultyParts == null) j.faultyParts = new List<PartType>();
                 if (j.fixedParts == null) j.fixedParts = new List<PartType>();
             }
+            // Older saves can contain a "repaired" PC that was reopened or modified after its test.
+            foreach (var pc in s.computers)
+            {
+                if (pc.caseOpen) pc.passedTest = false;
+                var job = s.Job(pc.jobId);
+                if (job?.status == JobStatus.Repaired && !pc.passedTest)
+                {
+                    job.status = JobStatus.Accepted;
+                    pc.lastTestResult = "";
+                }
+            }
             if (s.facility == null) s.facility = new FacilityState();
             if (s.facility.furniture == null) s.facility.furniture = new List<PlacedFurniture>();
             if (s.facility.devices == null) s.facility.devices = new List<RackDevice>();
@@ -97,7 +108,7 @@ namespace NexusIT.Core
             sim.AddItem("psu_300", ItemKind.Part, false);
             sim.Log("Die Garage ist offen. Das Startkapital reicht knapp für die erste Miete.");
             // The first offers are there right away so a new player has something to do.
-            sim.OfferJob(forceEasy: true);
+            sim.OfferJob(forceEasy: true, introductory: true);
             sim.OfferJob(forceEasy: true);
             return sim;
         }
@@ -155,6 +166,7 @@ namespace NexusIT.Core
 
             FacilityMinute();
             StaffMinute();
+            ReturnQueuedComputers();
             if (s.minute % 60 == 0) ContractsHour();
 
             bool morning = s.minute % (24 * 60) == Balance.DayStartHour * 60;
@@ -240,7 +252,7 @@ namespace NexusIT.Core
             var pc = SpawnComputer(j, spot);
             j.status = JobStatus.Accepted;
             j.acceptedAtMinute = State.minute;
-            j.deadlineMinute = State.minute + (6 + 4 * j.difficulty) * 60;
+            j.deadlineMinute = State.minute + (j.introductory ? 16 : 6 + 4 * j.difficulty) * 60;
             j.computerId = pc.id;
             Emit(SimEventType.JobAccepted, j.id, 0, j.remote
                 ? $"Auftrag angenommen: {j.customer}. Die Lieferdrohne bringt das Gerät ins Eingangsregal."
@@ -270,6 +282,7 @@ namespace NexusIT.Core
             if (pc == null) return err;
             if (!HasTool(ToolKind.Screwdriver)) return CommandResult.Fail("Ohne Schraubendreher geht das Gehäuse nicht auf.");
             pc.caseOpen = !pc.caseOpen;
+            if (pc.caseOpen) InvalidateTest(pc);
             Emit(SimEventType.ComputerChanged, pc.id, 0, null, Tone.Neutral);
             return CommandResult.Ok(pc.caseOpen ? "Seitenwand abgenommen." : "Seitenwand montiert.");
         }
@@ -317,7 +330,7 @@ namespace NexusIT.Core
             p.partId = "";
             p.defective = false;
             p.diagnosed = false;
-            pc.passedTest = false;
+            InvalidateTest(pc);
             if (slot == PartType.Storage) { pc.os = OsState.Missing; pc.osDiagnosed = false; }
             Emit(SimEventType.ComputerChanged, pc.id, 0, null, Tone.Neutral);
             return CommandResult.Ok($"{name} ausgebaut.");
@@ -338,14 +351,14 @@ namespace NexusIT.Core
             var def = Content.Part(item.defId);
             if (def == null || def.type != slot) return CommandResult.Fail($"Das passt nicht in den Steckplatz {PartTypeNames.German(slot)}.");
             var model = Content.Model(pc.modelId);
-            if ((slot == PartType.Cpu || slot == PartType.Ram) && model != null && def.tier != model.boardTier)
+            if (!FitsSlot(pc, slot, def))
                 return CommandResult.Fail($"Falsche Generation: Das Mainboard braucht Generation {model.boardTier}, das Teil ist Generation {def.tier}.");
 
             State.inventory.Remove(item);
             p.partId = item.defId;
             p.defective = item.defective;
-            p.diagnosed = false;
-            pc.passedTest = false;
+            p.diagnosed = !item.used;
+            InvalidateTest(pc);
             State.stats.partsSwapped++;
             // XP only for actually fixing a fault of this job, once per slot (no farming by swapping good parts back and forth).
             var job = State.Job(pc.jobId);
@@ -372,7 +385,7 @@ namespace NexusIT.Core
 
             pc.os = OsState.Ok;
             pc.osDiagnosed = true;
-            pc.passedTest = false;
+            InvalidateTest(pc);
             GainXp(Balance.XpOsInstall);
             Emit(SimEventType.ComputerChanged, pc.id, 0, null, Tone.Neutral);
             return CommandResult.Ok("Betriebssystem neu installiert.");
@@ -390,10 +403,32 @@ namespace NexusIT.Core
 
             pc.os = OsState.Ok;
             pc.osDiagnosed = true;
-            pc.passedTest = false;
+            InvalidateTest(pc);
             GainXp(Balance.XpVirusRemoval);
             Emit(SimEventType.ComputerChanged, pc.id, 0, null, Tone.Neutral);
             return CommandResult.Ok("Schadsoftware entfernt, Daten des Kunden bleiben erhalten.");
+        }
+
+        /// <summary>Single source of truth for the bench, tutorial and parts inventory.</summary>
+        public bool FitsSlot(ComputerState pc, PartType slot, PartDef part)
+        {
+            if (part == null || part.type != slot) return false;
+            if (slot != PartType.Cpu && slot != PartType.Ram) return true;
+            var model = Content.Model(pc.modelId);
+            return model == null || part.tier == model.boardTier;
+        }
+
+        public bool ReadyForPickup(ComputerState pc)
+        {
+            return pc.passedTest && !pc.caseOpen && State.Job(pc.jobId)?.status == JobStatus.Repaired;
+        }
+
+        void InvalidateTest(ComputerState pc)
+        {
+            var job = State.Job(pc.jobId);
+            if (pc.passedTest || job?.status == JobStatus.Repaired) pc.lastTestResult = "";
+            pc.passedTest = false;
+            if (job?.status == JobStatus.Repaired) job.status = JobStatus.Accepted;
         }
 
         CommandResult PowerTest(int pcId)
@@ -402,7 +437,7 @@ namespace NexusIT.Core
             if (pc == null) return err;
             pc.lastTestResult = BootResult(pc, out bool ok);
             pc.passedTest = ok && !pc.caseOpen;
-            if (ok && pc.caseOpen) pc.lastTestResult += "\n(Seitenwand noch montieren!)";
+            if (ok && pc.caseOpen) pc.lastTestResult = "PC startet. Seitenwand montieren und Funktionstest wiederholen.";
 
             var job = State.Job(pc.jobId);
             if (job != null && job.status == JobStatus.Accepted && pc.passedTest)
@@ -415,8 +450,12 @@ namespace NexusIT.Core
                 job.status = JobStatus.Accepted;
             }
             Emit(SimEventType.ComputerChanged, pc.id, 0, null, Tone.Neutral);
-            Emit(SimEventType.TestResult, pc.id, ok ? 1 : 0, pc.lastTestResult, ok ? Tone.Good : Tone.Bad);
-            return ok ? CommandResult.Ok("Funktionstest bestanden.") : CommandResult.Fail("Funktionstest fehlgeschlagen.");
+            Emit(SimEventType.TestResult, pc.id, pc.passedTest ? 1 : 0, pc.lastTestResult,
+                pc.passedTest ? Tone.Good : ok ? Tone.Warning : Tone.Bad);
+            if (pc.passedTest) return CommandResult.Ok("Funktionstest bestanden.");
+            return CommandResult.Fail(ok
+                ? "PC startet. Seitenwand montieren und noch einmal testen."
+                : "Funktionstest fehlgeschlagen. Prüfe den Monitor und wiederhole die Diagnose.");
         }
 
         CommandResult PickUp(int pcId, int playerId)
@@ -440,27 +479,48 @@ namespace NexusIT.Core
         /// <summary>A co-op player left while carrying a device: put it into a free intake spot (or a free bench).</summary>
         CommandResult ReleaseCarried(int playerId)
         {
-            int moved = 0;
             foreach (var pc in State.computers)
             {
-                if (pc.area != SpotArea.Carried || pc.carriedBy != playerId) continue;
-                int spot = FreeSpot(SpotArea.Intake, Balance.IntakeSpots);
-                var area = SpotArea.Intake;
-                if (spot < 0)
-                {
-                    area = SpotArea.Workbench;
-                    spot = -1;
-                    for (int b = 0; WorkbenchExists(b); b++)
-                        if (State.ComputerAt(SpotArea.Workbench, b) == null && State.BenchOwner(b) == null) { spot = b; break; }
-                }
-                if (spot < 0) continue; // nowhere to put it: it stays with that player id until a spot frees up
-                pc.area = area;
-                pc.spot = spot;
-                pc.carriedBy = -1;
-                moved++;
-                Emit(SimEventType.ComputerMoved, pc.id, 0, null, Tone.Neutral);
+                if (pc.area != SpotArea.Carried || pc.carriedBy != playerId || playerId < 0) continue;
+                pc.carriedBy = -1; // queued; never attach it to the next peer that receives the same ID
+                if (!TryReturnComputer(pc)) Emit(SimEventType.ComputerMoved, pc.id, 0, null, Tone.Neutral);
             }
-            return moved > 0 ? CommandResult.Ok("Ein getragenes Gerät wurde ins Regal zurückgestellt.") : CommandResult.Ok();
+            return CommandResult.Ok();
+        }
+
+        /// <summary>Disk reload or end of hosting: remote players no longer own anything in the company.</summary>
+        public void ReleaseRemoteComputers()
+        {
+            foreach (var pc in State.computers)
+            {
+                if (pc.area != SpotArea.Carried || pc.carriedBy == 0) continue;
+                pc.carriedBy = -1;
+                if (!TryReturnComputer(pc)) Emit(SimEventType.ComputerMoved, pc.id, 0, null, Tone.Neutral);
+            }
+        }
+
+        void ReturnQueuedComputers()
+        {
+            foreach (var pc in State.computers)
+                if (pc.area == SpotArea.Carried && pc.carriedBy < 0) TryReturnComputer(pc);
+        }
+
+        bool TryReturnComputer(ComputerState pc)
+        {
+            SpotArea area = SpotArea.Intake;
+            int spot = FreeSpot(area, Balance.IntakeSpots);
+            if (spot < 0)
+            {
+                area = SpotArea.Workbench;
+                for (int b = 0; WorkbenchExists(b); b++)
+                    if (State.ComputerAt(area, b) == null && State.BenchOwner(b) == null) { spot = b; break; }
+            }
+            if (spot < 0) return false;
+            pc.area = area;
+            pc.spot = spot;
+            pc.carriedBy = -1;
+            Emit(SimEventType.ComputerMoved, pc.id, 0, null, Tone.Neutral);
+            return true;
         }
 
         CommandResult Place(int pcId, SpotArea area, int spot, int playerId)
@@ -477,7 +537,7 @@ namespace NexusIT.Core
                 return CommandResult.Fail($"Das ist die Werkbank von {owner.name}. Stell das Gerät ins Eingangsregal, dann holt sie/er es sich.");
 
             var job = State.Job(pc.jobId);
-            if (area == SpotArea.Pickup && (job == null || job.status != JobStatus.Repaired))
+            if (area == SpotArea.Pickup && !ReadyForPickup(pc))
                 return CommandResult.Fail("Nur reparierte Geräte mit bestandenem Funktionstest kommen ins Abholregal.");
 
             pc.area = area;
@@ -884,7 +944,7 @@ namespace NexusIT.Core
             return n;
         }
 
-        void OfferJob(bool forceEasy)
+        void OfferJob(bool forceEasy, bool introductory = false)
         {
             var c = State.company;
             var models = new List<ComputerModel>();
@@ -893,7 +953,9 @@ namespace NexusIT.Core
 
             var model = models[NextRange(0, models.Count)];
             int difficulty = forceEasy ? 1 : Math.Min(3, 1 + NextRange(0, Math.Min(3, c.level + 1)));
-            var faults = RollFaults(model, difficulty);
+            var faults = introductory
+                ? new List<Fault> { new Fault { isOs = true, os = OsState.Corrupted } }
+                : RollFaults(model, difficulty);
 
             bool regular = State.regulars.Count > 0 && NextRange(0, 100) < Balance.RegularCustomerChancePercent;
             float repBonus = 1f + c.reputation / 400f;
@@ -913,6 +975,7 @@ namespace NexusIT.Core
                 id = State.nextId++,
                 customer = customer,
                 regular = regular,
+                introductory = introductory,
                 modelId = model.id,
                 symptom = Describe(model, faults),
                 difficulty = difficulty,
@@ -920,7 +983,7 @@ namespace NexusIT.Core
                 xpReward = (30 + 20 * difficulty) * (HasPerk(Perks.MasterWorkshop) ? 125 : 100) / 100,
                 status = JobStatus.Offered,
                 remote = remote,
-                offeredUntilMinute = State.minute + Balance.OfferLifetimeMinutes,
+                offeredUntilMinute = State.minute + (introductory ? 24 * 60 : Balance.OfferLifetimeMinutes),
                 computerId = 0,
             };
             foreach (var f in faults)

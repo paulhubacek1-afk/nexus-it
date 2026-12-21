@@ -102,7 +102,7 @@ namespace NexusIT.Game
                     else
                     {
                         var c = coolers[0];
-                        o.Add(InteractOption.Make(InteractKey.Secondary, "Kühler aufsetzen: " + root.Content.ItemName(c.defId) + (c.KnownDefective ? " (defekt!)" : c.used ? " (gebraucht)" : ""), () =>
+                        o.Add(InteractOption.Make(InteractKey.Secondary, "Kühler aufsetzen: " + root.Content.ItemName(c.defId) + (c.used ? " (gebraucht, ungeprüft)" : ""), () =>
                         {
                             var r = root.Execute(Command.InstallPart(_pc.ComputerId, PartType.Cooler, c.uid));
                             if (r.ok) Sfx.PlayAt(SfxId.Clunk, transform.position);
@@ -120,11 +120,7 @@ namespace NexusIT.Game
             }
             _candidateIndex %= candidates.Count;
             var item = candidates[_candidateIndex];
-            var itemDef = root.Content.Part(item.defId);
-            var pcModel = root.Content.Model(pcState.modelId);
-            bool wrongGen = (_type == PartType.Cpu || _type == PartType.Ram) && pcModel != null && itemDef != null && itemDef.tier != pcModel.boardTier;
-            string label = "Einbauen: " + root.Content.ItemName(item.defId) + (item.KnownDefective ? " (defekt!)" : item.used ? " (gebraucht)" : "") +
-                           (wrongGen ? $" <color={Palette.Rich(Palette.Warning)}>(falsche Generation)</color>" : "");
+            string label = "Einbauen: " + root.Content.ItemName(item.defId) + (item.used ? " (gebraucht, ungeprüft)" : "");
             o.Add(InteractOption.Make(InteractKey.Primary, label, () =>
             {
                 var r = root.Execute(Command.InstallPart(_pc.ComputerId, _type, item.uid));
@@ -135,28 +131,21 @@ namespace NexusIT.Game
                     () => { _candidateIndex++; Sfx.Play(SfxId.Click); }));
         }
 
-        /// <summary>Matching parts in the inventory, best first: working, right generation.</summary>
-        List<InventoryItem> Candidates(Simulation sim, ComputerState pc, PartType type)
+        /// <summary>Compatible stock, with new parts ahead of untested used stock.</summary>
+        static List<InventoryItem> Candidates(Simulation sim, ComputerState pc, PartType type)
         {
-            var model = sim.Content.Model(pc.modelId);
             var list = new List<InventoryItem>();
-            foreach (var i in sim.State.inventory)
+            foreach (var item in sim.State.inventory)
+                if (item.kind == ItemKind.Part && !item.KnownDefective && sim.FitsSlot(pc, type, sim.Content.Part(item.defId)))
+                    list.Add(item);
+            list.Sort((a, b) =>
             {
-                if (i.kind != ItemKind.Part) continue;
-                var def = sim.Content.Part(i.defId);
-                if (def != null && def.type == type) list.Add(i);
-            }
-            list.Sort((a, b) => Score(sim, model, b, type).CompareTo(Score(sim, model, a, type)));
+                int condition = a.used.CompareTo(b.used);
+                if (condition != 0) return condition;
+                int tier = sim.Content.Part(b.defId).tier.CompareTo(sim.Content.Part(a.defId).tier);
+                return tier != 0 ? tier : a.uid.CompareTo(b.uid);
+            });
             return list;
-        }
-
-        static int Score(Simulation sim, ComputerModel model, InventoryItem i, PartType type)
-        {
-            var def = sim.Content.Part(i.defId);
-            int s = i.KnownDefective ? 0 : i.used ? 80 : 100;
-            bool genLocked = type == PartType.Cpu || type == PartType.Ram;
-            if (!genLocked || model == null || def.tier == model.boardTier) s += 50;
-            return s + def.tier;
         }
     }
 }

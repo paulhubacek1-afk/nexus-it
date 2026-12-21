@@ -23,7 +23,7 @@ namespace NexusIT.Game
         Button _onlineBtn, _saveBtn, _loadBtn, _menuBtn;
         RectTransform _pauseBox;
         float _nextStatus;
-        TextMeshProUGUI _prompt, _slotsTitle, _endStats;
+        TextMeshProUGUI _prompt, _slotsTitle, _slotsNote, _pauseNote, _endStats;
         RectTransform _slotList;
         TMP_InputField _companyInput;
         Button _continueBtn;
@@ -127,19 +127,26 @@ namespace NexusIT.Game
             _loadBtn = UiKit.Button(pBox, "Laden", () => OpenSlots(false, _pause), 380, 56);
             _onlineBtn = UiKit.Button(pBox, "Online öffnen", ToggleHosting, 380, 56);
             UiKit.Button(pBox, "Einstellungen", () => OpenSettings(_pause), 380, 56);
-            _menuBtn = UiKit.Button(pBox, "Hauptmenü", () => FadeThen(() => GameRoot.Instance.QuitToTitle()), 380, 56);
+            _menuBtn = UiKit.Button(pBox, "Hauptmenü", ReturnToTitle, 380, 56);
             _copyBtn = UiKit.Button(pBox, "Code kopieren", CopyInvite, 380, 48);
             _copyBtn.GetComponentInChildren<TextMeshProUGUI>().fontSize = 20;
             _onlineStatus = UiKit.Label(pBox, "Online", "", 17, Palette.TextDim, TextAlignmentOptions.Center);
             _onlineStatusSize = UiKit.Size(_onlineStatus, -1, 70);
+            _pauseNote = UiKit.Label(pBox, "SaveWarning", "", 17, Palette.Warning, TextAlignmentOptions.Center);
+            _pauseNote.richText = false;
+            UiKit.Size(_pauseNote, -1, 72);
+            _pauseNote.gameObject.SetActive(false);
 
             // ---------------- Slots
             _slots = Screen(root, "Slots", 0.8f);
-            var sBox = Box(_slots, new Vector2(820, 560), "");
+            var sBox = Box(_slots, new Vector2(820, 620), "");
             _slotsTitle = sBox.GetChild(0).GetComponent<TextMeshProUGUI>();
             _slotList = UiKit.Rect(sBox, "List");
             UiKit.VList(_slotList, 10);
-            UiKit.Size(_slotList, -1, 360);
+            UiKit.Size(_slotList, -1, 300);
+            _slotsNote = UiKit.Label(sBox, "SlotStatus", "", 19, Palette.Warning, TextAlignmentOptions.Center);
+            _slotsNote.richText = false;
+            UiKit.Size(_slotsNote, -1, 72);
             UiKit.Button(sBox, "Zurück", () => Show(_returnTo), 380, 52);
 
             // ---------------- Settings
@@ -190,7 +197,7 @@ namespace NexusIT.Game
             eRow.Anchor(new Vector2(0.5f, 0.3f), new Vector2(0.5f, 0.3f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 60));
             UiKit.HList(eRow, 20, 0, TextAnchor.MiddleCenter);
             UiKit.Button(eRow, "Neu anfangen", () => Show(_newGame), 320, 58, accent: true);
-            UiKit.Button(eRow, "Hauptmenü", () => FadeThen(() => GameRoot.Instance.QuitToTitle()), 320, 58);
+            UiKit.Button(eRow, "Hauptmenü", ReturnToTitle, 320, 58);
 
             // ---------------- Fade overlay (palette shadow, never pure black)
             _fade = UiKit.Panel(root, "Fade", new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0f), rounded: false);
@@ -256,6 +263,7 @@ namespace NexusIT.Game
                     HideAll();
                     break;
                 case ShellState.Paused:
+                    _pauseNote.gameObject.SetActive(false);
                     RefreshPause();
                     Show(_pause);
                     break;
@@ -355,7 +363,9 @@ namespace NexusIT.Game
             if (slot < 0) return;
             FadeThen(() =>
             {
-                if (!GameRoot.Instance.LoadGame(slot, out var err)) GameRoot.Instance.Notify(err, Tone.Bad);
+                if (GameRoot.Instance.LoadGame(slot, out var err)) return;
+                _titleNote.text = "Laden fehlgeschlagen: " + err;
+                Sfx.Play(SfxId.Error);
             });
         }
 
@@ -435,7 +445,8 @@ namespace NexusIT.Game
             float h = _onlineStatus.GetPreferredValues(_onlineStatus.text, width - 64, 0).y + 8;
             _onlineStatusSize.preferredHeight = h;
             int buttons = client ? 3 : root.Host != null ? 7 : 6;
-            _pauseBox.sizeDelta = new Vector2(width, 32 + 52 + 14 + buttons * (56 + 14) + h + 40);
+            _pauseBox.sizeDelta = new Vector2(width, 32 + 52 + 14 + buttons * (56 + 14) + h + 40 +
+                (_pauseNote.gameObject.activeSelf ? 86f : 0f));
         }
 
         static string RelayLine()
@@ -524,6 +535,7 @@ namespace NexusIT.Game
         void OpenSlots(bool forSave, RectTransform returnTo)
         {
             _slotsForSave = forSave;
+            _slotsNote.text = "";
             _returnTo = returnTo;
             _slotsTitle.text = forSave ? "SPIELSTAND SPEICHERN" : "SPIELSTAND LADEN";
             RebuildSlots();
@@ -553,15 +565,37 @@ namespace NexusIT.Game
             var root = GameRoot.Instance;
             if (_slotsForSave)
             {
-                if (root.SaveGame(slot, out var err)) { Sfx.Play(SfxId.Confirm); RebuildSlots(); }
-                else { Sfx.Play(SfxId.Error); Debug.LogWarning(err); }
+                if (root.SaveGame(slot, out var err))
+                {
+                    Sfx.Play(SfxId.Confirm);
+                    RebuildSlots();
+                    _slotsNote.color = Palette.Money;
+                    _slotsNote.text = $"In Slot {slot} gespeichert.";
+                }
+                else SlotError("Speichern fehlgeschlagen: " + err);
                 return;
             }
             FadeThen(() =>
             {
-                if (!root.LoadGame(slot, out var err)) { root.Notify(err, Tone.Bad); Show(_returnTo); }
+                if (!root.LoadGame(slot, out var err)) SlotError("Laden fehlgeschlagen: " + err);
             });
         }
+
+        void SlotError(string message)
+        {
+            _slotsNote.color = Palette.Warning;
+            _slotsNote.text = message;
+            Sfx.Play(SfxId.Error);
+        }
+
+        void ReturnToTitle() => FadeThen(() =>
+        {
+            if (GameRoot.Instance.QuitToTitle(out var error)) return;
+            _pauseNote.text = "Automatisches Speichern fehlgeschlagen. Dein laufendes Spiel bleibt offen. " + error;
+            _pauseNote.gameObject.SetActive(true);
+            RefreshPause();
+            Sfx.Play(SfxId.Error);
+        });
 
         void Quit()
         {

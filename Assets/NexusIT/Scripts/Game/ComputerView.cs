@@ -227,6 +227,7 @@ namespace NexusIT.Game
 
             if (st.area == SpotArea.Workbench)
             {
+                if (root.Sim.State.BenchOwner(st.spot) != null) return;
                 bool screwdriver = root.Sim.HasTool(ToolKind.Screwdriver);
                 o.Add(InteractOption.Make(InteractKey.Primary, st.caseOpen ? "Seitenwand montieren" : "Seitenwand abschrauben",
                     () =>

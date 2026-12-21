@@ -167,6 +167,7 @@ Was in jeder Phase wirklich getestet wurde und was nicht, steht in [docs/CHANGEL
 
 ## Weiter lesen
 
+- [docs/UEBERARBEITUNG.md](docs/UEBERARBEITUNG.md) – Überarbeitung, offene Spieltests und Abnahmekriterien
 - [docs/ROADMAP.md](docs/ROADMAP.md) – Phasen 1 bis 12
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) – Aufbau, Erweiterung, Multiplayer-Vorbereitung
 - [docs/CHANGELOG.md](docs/CHANGELOG.md) – Änderungen und Testprotokoll

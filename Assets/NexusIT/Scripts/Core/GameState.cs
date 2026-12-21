@@ -79,6 +79,7 @@ namespace NexusIT.Core
         // The faults are fixed when the job is offered, so the customer's description matches the machine that arrives.
         public List<PartType> faultyParts = new List<PartType>();
         public List<PartType> fixedParts = new List<PartType>();   // faults already rewarded with XP
+        public bool introductory;       // optional starter job using tools already in the inventory
         public bool regular;            // a regular customer: pays a bit more, expects good work
         public int rating;              // 1..5 stars after delivery
         public OsState faultOs = OsState.Ok;

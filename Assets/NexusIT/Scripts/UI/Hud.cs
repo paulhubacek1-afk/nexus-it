@@ -29,6 +29,11 @@ namespace NexusIT.Game
         TextMeshProUGUI _online;
         RectTransform _tipBox;
         TextMeshProUGUI _tipTitle, _tipText, _help, _fps;
+        Image _tipProgress;
+        TextMeshProUGUI _tipMarker;
+        Camera _tipCamera;
+        float _firstPayoutExpiry;
+        long _firstPayout;
         int _tipStep = -1, _helpVersion = -1;
         float _fpsTimer, _fpsFrames;
         TextMeshProUGUI _company, _money, _clock, _rent, _level, _rep, _goal, _prompt, _promptTitle, _promptSub, _carry;
@@ -156,7 +161,7 @@ namespace NexusIT.Game
             _carry = UiKit.Label(root, "Carry", "", 20, Palette.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
             _carry.rectTransform.Anchor(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 96), new Vector2(1500, 30));
 
-            // "Erste Schritte" card under the company card (until the first job is delivered)
+            // Task card and landmark: show one next action during the first repair.
             var tip = UiKit.Panel(root, "FirstSteps", Palette.PanelBg);
             _tipBox = tip.rectTransform;
             _tipBox.Anchor(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -250), new Vector2(430, 120));
@@ -164,8 +169,20 @@ namespace NexusIT.Game
             _tipTitle = UiKit.Label(tip.transform, "Title", "", 17, Palette.Accent, TextAlignmentOptions.TopLeft, FontStyles.Bold);
             _tipTitle.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(18, -12), new Vector2(-36, 24));
             _tipText = UiKit.Label(tip.transform, "Text", "", 19, Palette.Text, TextAlignmentOptions.TopLeft);
-            _tipText.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(18, -40), new Vector2(-36, 80));
+            _tipText.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(18, -52), new Vector2(-36, 80));
+            var tipTrack = UiKit.Panel(tip.transform, "Progress", Palette.PanelLine, rounded: false);
+            tipTrack.rectTransform.Anchor(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(18, -40), new Vector2(-36, 4));
+            _tipProgress = UiKit.Panel(tipTrack.transform, "Fill", Palette.Accent, rounded: false);
+            _tipProgress.rectTransform.Stretch();
+            _tipProgress.type = Image.Type.Filled;
+            _tipProgress.fillMethod = Image.FillMethod.Horizontal;
             tip.gameObject.SetActive(false);
+
+            _tipMarker = UiKit.Label(root, "FirstStepsLandmark", "", 16, Palette.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
+            _tipMarker.rectTransform.sizeDelta = new Vector2(290, 28);
+            _tipMarker.outlineColor = Palette.Shadow;
+            _tipMarker.outlineWidth = 0.3f;
+            _tipMarker.gameObject.SetActive(false);
 
             // FPS counter (Einstellungen → Anzeige)
             _fps = UiKit.Label(root, "Fps", "", 16, Palette.TextDim, TextAlignmentOptions.Top);
@@ -251,6 +268,8 @@ namespace NexusIT.Game
 
         void OnSimReplaced()
         {
+            _firstPayoutExpiry = 0f;
+            _tipStep = -1;
             var sim = GameRoot.Instance.Sim;
             if (sim == null) return;
             _lastDay = sim.State.Day;
@@ -343,24 +362,67 @@ namespace NexusIT.Game
         void UpdateFirstSteps(Simulation sim, GameRoot root)
         {
             var step = GameSettings.ShowTips ? Tutorial.Step(sim, root.LocalPlayerId) : default;
-            bool show = step.Active && root.Shell == ShellState.Playing;
+            bool payout = GameSettings.ShowTips && Time.unscaledTime < _firstPayoutExpiry;
+            if (GameSettings.ShowTips && !step.Active && !payout)
+                step = Tutorial.ServerStep(sim, CableController.Instance != null && CableController.Instance.HasPending);
+            bool show = (step.Active || payout) && root.Shell == ShellState.Playing && !root.UiCapturesInput && !BuildModeController.Active;
             if (_tipBox.gameObject.activeSelf != show) _tipBox.gameObject.SetActive(show);
+            UpdateTutorialLandmark(show && step.Active, sim, step);
             if (!show) { _tipStep = -1; return; }
-            string text = NexusInput.Fill(step.text);
-            _tipTitle.text = $"ERSTE SCHRITTE  <color={Palette.Rich(Palette.TextDim)}>{step.index}/{Tutorial.Steps}</color>";
+
+            int phase = step.Active ? step.index : Tutorial.Steps;
+            int total = step.Active ? step.count : Tutorial.Steps;
+            string title = step.Active ? step.title : "Erster Auftrag erledigt";
+            string text = step.Active ? NexusInput.Fill(step.text) : FirstPayoutText(sim);
+            string heading = $"{title.ToUpperInvariant()}  <color={Palette.Rich(Palette.TextDim)}>{phase}/{total}</color>";
+            if (_tipTitle.text != heading) _tipTitle.text = heading;
+            _tipProgress.fillAmount = phase / (float)total;
             if (_tipText.text != text)
             {
                 _tipText.text = text;
                 float h = _tipText.GetPreferredValues(text, 394, 0).y;
                 _tipText.rectTransform.sizeDelta = new Vector2(-36, h + 4);
-                _tipBox.sizeDelta = new Vector2(430, h + 56);
-                if (_tipStep >= 0 && step.index != _tipStep)
-                {
-                    Sfx.Play(SfxId.Click);
-                    StartCoroutine(Ease.Tween(0.35f, k => { if (_tipBox) _tipBox.localScale = Vector3.one * (1f + 0.06f * (1f - k)); }, Ease.OutCubic));
-                }
-                _tipStep = step.index;
+                _tipBox.sizeDelta = new Vector2(430, h + 68);
             }
+            if (_tipStep >= 0 && phase != _tipStep) Sfx.Play(SfxId.Click);
+            _tipStep = phase;
+        }
+
+        string FirstPayoutText(Simulation sim)
+        {
+            var s = sim.State;
+            long missing = s.company.rentCents + s.company.debtCents - s.company.moneyCents;
+            string rent = missing > 0 ? $"Für Miete und offene Forderungen fehlen noch {Money.Format(missing)}."
+                : "Die nächste Miete ist gedeckt.";
+            bool active = s.jobs.Exists(job => job.status == JobStatus.Accepted || job.status == JobStatus.Repaired);
+            string next = active ? "Schließ deinen nächsten Auftrag ab." : "Der nächste Auftrag wartet am Büro-PC.";
+            return $"+{Money.Format(_firstPayout)} · {rent} {next}";
+        }
+
+        void UpdateTutorialLandmark(bool show, Simulation sim, TutorialStep step)
+        {
+            var world = WorldController.Instance;
+            var landmark = show && world != null ? world.TutorialLandmark(sim, step) : null;
+            bool visible = false;
+            if (landmark != null)
+            {
+                if (_tipCamera == null || !_tipCamera.isActiveAndEnabled) _tipCamera = Camera.main;
+                if (_tipCamera != null)
+                {
+                    Vector3 screen = _tipCamera.WorldToScreenPoint(landmark.position + Vector3.up * 0.65f);
+                    visible = screen.z > 1.2f && screen.x > 40f && screen.x < Screen.width - 40f &&
+                        screen.y > 55f && screen.y < Screen.height - 70f;
+                    if (visible && RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                        (RectTransform)_canvas.transform, new Vector2(screen.x, screen.y), null, out var point))
+                    {
+                        _tipMarker.rectTransform.anchoredPosition = point;
+                        string label = "▼  " + step.title;
+                        if (_tipMarker.text != label) _tipMarker.text = label;
+                    }
+                    else visible = false;
+                }
+            }
+            if (_tipMarker.gameObject.activeSelf != visible) _tipMarker.gameObject.SetActive(visible);
         }
 
         void UpdateFpsAndHelp()
@@ -368,7 +430,7 @@ namespace NexusIT.Game
             if (_helpVersion != NexusInput.BindingsVersion)
             {
                 _helpVersion = NexusInput.BindingsVersion;
-                _help.text = NexusInput.Fill("{MOVE} bewegen · Maus umsehen · {E}/{F}/{R} interagieren · {INV} Inventar · ESC Pause");
+                _help.text = NexusInput.Fill("{MOVE} bewegen · {LOOK} umsehen · {E}/{F}/{R} interagieren · {INV} Inventar · {PAUSE} Pause");
             }
             if (!GameSettings.ShowFps) { if (_fps.text.Length > 0) _fps.text = ""; return; }
             _fpsFrames++;
@@ -384,6 +446,11 @@ namespace NexusIT.Game
         {
             var c = sim.State.company;
             string ok(bool b) => b ? Palette.Rich(Palette.Money) : Palette.Rich(Palette.TextDim);
+            if (GameSettings.ShowTips && c.garageLevel == 1 && sim.State.stats.jobsDelivered == 0 && !c.bankrupt)
+                return "ERSTER AUFTRAG  ·  Annehmen → Diagnose → Reparatur → Test → Abgabe";
+            if (GameSettings.ShowTips && c.garageLevel == 1 && sim.State.stats.jobsDelivered > 0 &&
+                sim.State.Day <= Balance.RentIntervalDays && c.moneyCents < c.rentCents && !c.bankrupt)
+                return $"NÄCHSTES ZIEL: Miete sichern  ·  Es fehlen {Money.Format(c.rentCents - c.moneyCents)}  ·  Aufträge am Büro-PC";
             if (c.garageLevel >= 3)
             {
                 if (sim.State.facility.firstServerOnline)
@@ -438,6 +505,12 @@ namespace NexusIT.Game
 
         void OnSimEvent(SimEvent e)
         {
+            if (e.type == SimEventType.JobFinished && e.amount > 0 && GameSettings.ShowTips &&
+                GameRoot.Instance.Sim.State.stats.jobsDelivered == 1)
+            {
+                _firstPayout = e.amount;
+                _firstPayoutExpiry = Time.unscaledTime + 22f;
+            }
             switch (e.type)
             {
                 case SimEventType.MoneyChanged:

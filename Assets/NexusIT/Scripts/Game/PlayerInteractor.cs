@@ -19,7 +19,9 @@ namespace NexusIT.Game
         public float HoldProgress { get; private set; }
 
         readonly RaycastHit[] _hits = new RaycastHit[8];
-        float _holdTime;
+        float _holdTime, _holdDuration;
+        Interactable _holdTarget;
+        string _holdLabel;
 
         void Update()
         {
@@ -85,10 +87,15 @@ namespace NexusIT.Game
 
             if (HoldingKey == key)
             {
-                if (!action.IsPressed() || opt == null || !opt.Value.enabled) { ResetHold(); return; }
+                if (!action.IsPressed() || opt == null || !opt.Value.enabled ||
+                    Current != _holdTarget || opt.Value.label != _holdLabel || opt.Value.holdSeconds != _holdDuration)
+                {
+                    ResetHold();
+                    return;
+                }
                 _holdTime += Time.deltaTime;
-                HoldProgress = Mathf.Clamp01(_holdTime / opt.Value.holdSeconds);
-                if (_holdTime >= opt.Value.holdSeconds)
+                HoldProgress = Mathf.Clamp01(_holdTime / _holdDuration);
+                if (_holdTime >= _holdDuration)
                 {
                     ResetHold();
                     opt.Value.action?.Invoke();
@@ -96,7 +103,7 @@ namespace NexusIT.Game
                 return;
             }
 
-            if (!action.WasPressedThisFrame() || opt == null) return;
+            if (HoldingKey.HasValue || !action.WasPressedThisFrame() || opt == null) return;
             if (!opt.Value.enabled)
             {
                 Sfx.Play(SfxId.Error, 0.4f);
@@ -105,6 +112,9 @@ namespace NexusIT.Game
             if (opt.Value.holdSeconds > 0f)
             {
                 HoldingKey = key;
+                _holdTarget = Current;
+                _holdLabel = opt.Value.label;
+                _holdDuration = opt.Value.holdSeconds;
                 _holdTime = 0f;
                 HoldProgress = 0f;
                 Sfx.Play(SfxId.Click, 0.5f);
@@ -118,6 +128,9 @@ namespace NexusIT.Game
         void ResetHold()
         {
             HoldingKey = null;
+            _holdTarget = null;
+            _holdLabel = null;
+            _holdDuration = 0f;
             _holdTime = 0f;
             HoldProgress = 0f;
         }

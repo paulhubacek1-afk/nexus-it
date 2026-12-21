@@ -44,13 +44,16 @@ namespace NexusIT.Game
                 if (c.area == SpotArea.Carried && c.carriedBy == root.LocalPlayerId) { carried = c; break; }
             if (carried == null) return;
 
-            bool free = root.Sim.State.ComputerAt(area, index) == null;
+            var sim = root.Sim;
+            string blocked = sim.State.ComputerAt(area, index) != null ? "Platz belegt" :
+                area == SpotArea.Workbench && sim.State.BenchOwner(index) is EmployeeState owner ? $"Werkbank von {owner.name}" :
+                area == SpotArea.Pickup && !sim.ReadyForPickup(carried) ? "Zuerst Funktionstest bestehen" : null;
             string label = area == SpotArea.Pickup ? "Zur Abholung abstellen" : "Hier abstellen";
-            o.Add(InteractOption.Make(InteractKey.Primary, free ? label : "Platz belegt", () =>
+            o.Add(InteractOption.Make(InteractKey.Primary, blocked ?? label, () =>
             {
                 var r = root.Execute(Command.Place(carried.id, area, index), quietSuccess: true);
                 if (r.ok) Sfx.PlayAt(SfxId.Clunk, transform.position, 0.8f);
-            }, enabled: free));
+            }, enabled: blocked == null));
         }
     }
 }

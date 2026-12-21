@@ -50,6 +50,8 @@ namespace NexusIT.Game
         public event Action<string, Tone> Feedback;
 
         long _lastAutosaveMinute;
+        double _nextAutosaveAttempt;
+        bool _autosaveErrorShown;
 
         void Awake()
         {
@@ -114,7 +116,8 @@ namespace NexusIT.Game
                     Host?.AfterTick();
                 }
                 if (Sim.State.company.bankrupt) { SetShell(ShellState.Ended); return; }
-                if (Mode != NetMode.Client && Sim.State.minute - _lastAutosaveMinute >= autosaveEveryGameMinutes) Autosave();
+                if (Mode != NetMode.Client && now >= _nextAutosaveAttempt &&
+                    (_nextAutosaveAttempt > 0 || Sim.State.minute - _lastAutosaveMinute >= autosaveEveryGameMinutes)) Autosave();
             }
 
             if (NexusInput.Pause.WasPressedThisFrame())
@@ -142,9 +145,20 @@ namespace NexusIT.Game
         {
             var state = SaveSystem.Load(slot, out error);
             if (state == null) return false;
+            Simulation loaded;
+            try
+            {
+                loaded = new Simulation(state, Content);
+                loaded.ReleaseRemoteComputers();
+            }
+            catch (Exception e)
+            {
+                error = "Spielstand konnte nicht übernommen werden: " + e.Message;
+                return false;
+            }
             if (IsClient) LeaveOnline(null, toTitle: false);
             LastNetMessage = null;
-            UseSim(new Simulation(state, Content));
+            UseSim(loaded);
             Host?.ReplaceSim(Sim); // co-op partners get the loaded company
             SetShell(state.company.bankrupt ? ShellState.Ended : ShellState.Playing);
             return true;
@@ -159,18 +173,36 @@ namespace NexusIT.Game
 
         public void Autosave()
         {
-            if (Sim == null || Sim.State.company.bankrupt || IsClient) return;
-            _lastAutosaveMinute = Sim.State.minute;
-            SaveSystem.Save(SaveSystem.AutosaveSlot, Sim.State, out _);
+            if (TryAutosave(out var error) || _autosaveErrorShown) return;
+            _autosaveErrorShown = true;
+            Notify("Automatisches Speichern fehlgeschlagen: " + error, Tone.Warning);
         }
 
-        public void QuitToTitle()
+        bool TryAutosave(out string error)
         {
-            if (IsClient) { LeaveOnline(null); return; }
-            if (Shell != ShellState.Ended) Autosave();
+            error = null;
+            if (Sim == null || Sim.State.company.bankrupt || IsClient) return true;
+            if (!SaveSystem.Save(SaveSystem.AutosaveSlot, Sim.State, out error))
+            {
+                _nextAutosaveAttempt = Time.unscaledTimeAsDouble + 30;
+                return false;
+            }
+            _lastAutosaveMinute = Sim.State.minute;
+            _nextAutosaveAttempt = 0;
+            _autosaveErrorShown = false;
+            return true;
+        }
+
+        public bool QuitToTitle(out string error)
+        {
+            error = null;
+            if (IsClient) { LeaveOnline(null); return true; }
+            // Do not empty the live session until the promised save is actually on disk.
+            if (Shell != ShellState.Ended && !TryAutosave(out error)) return false;
             StopHosting();
             UseSim(null);
             SetShell(ShellState.Title);
+            return true;
         }
 
         void UseSim(Simulation sim)
@@ -181,6 +213,8 @@ namespace NexusIT.Game
             {
                 Sim.Changed += OnSimChanged;
                 _lastAutosaveMinute = Sim.State.minute;
+                _nextAutosaveAttempt = 0;
+                _autosaveErrorShown = false;
             }
             SimReplaced?.Invoke();
         }
@@ -269,6 +303,7 @@ namespace NexusIT.Game
             OnlineReach.Stop();
             RelayOnline.StopHost();
             if (Mode == NetMode.Host) Mode = NetMode.Offline;
+            Sim?.ReleaseRemoteComputers();
             NetChanged?.Invoke();
         }
 

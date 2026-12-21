@@ -112,6 +112,24 @@ namespace NexusIT.Tests
         }
 
         [Test]
+        public void ServerGuide_FollowsRackStockCablingAndTurnsOffWhenOnline()
+        {
+            var sim = AnnexSim();
+            Assert.AreEqual(TutorialAction.PlaceRack, Tutorial.ServerStep(sim).action);
+            int rack = PlaceRack(sim, 0, 0);
+            Assert.AreEqual(TutorialAction.BuyServer, Tutorial.ServerStep(sim).action);
+            int item = Bought(sim, "dev_srv_basic");
+            Assert.AreEqual(TutorialAction.InstallServer, Tutorial.ServerStep(sim).action);
+            Assert.IsTrue(sim.Execute(Command.InstallDevice(rack, 0, item)).ok);
+            var step = Tutorial.ServerStep(sim);
+            Assert.AreEqual(TutorialAction.ConnectServer, step.action);
+            Assert.AreEqual(step.count, step.index);
+            StringAssert.Contains("zweite Ende", Tutorial.ServerStep(sim, cableInHand: true).text);
+            Assert.IsTrue(sim.Execute(Command.ConnectCable(sim.State.facility.devices.Single().uid, 0, Simulation.RouterDeviceId, 0)).ok);
+            Assert.IsFalse(Tutorial.ServerStep(sim).Active);
+        }
+
+        [Test]
         public void Switch_ForwardsTraffic_ServerDoesNot()
         {
             var sim = AnnexSim();

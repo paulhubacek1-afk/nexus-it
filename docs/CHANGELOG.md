@@ -1,5 +1,16 @@
 # Changelog
 
+## Werkstatt-Überarbeitung (Entwicklungsstand)
+
+- Optionaler Einstiegsauftrag ohne Einkauf, fünf kontextuelle Schritte mit Zielmarkierung und
+  passenden Eingaben, eigener Einstieg in den Serverraum nach dem Anbau.
+- Geräte gelten nur nach einem aktuellen Funktionstest mit geschlossenem Gehäuse als abgabebereit.
+  Ersatzteile sind nach Kompatibilität gefiltert; Halteinteraktionen brechen beim Zielwechsel ab.
+- Menü zeigt Speicherfehler, ohne das laufende Spiel beim fehlgeschlagenen Autosave zu schließen.
+  Beim Trennen zurückgelassene Geräte bekommen keinen neuen Gast als Besitzer.
+- Koop: Protokoll 3. Der vorhandene Windows-Download enthält noch den vorherigen Stand.
+  Offene Tests stehen unter [Überarbeitung](UEBERARBEITUNG.md).
+
 ## Phase 12.1 – Beitritts-Code über Unity Relay (2026-12-21)
 
 ### Neu

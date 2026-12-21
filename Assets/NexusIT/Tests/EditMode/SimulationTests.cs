@@ -103,6 +103,87 @@ namespace NexusIT.Tests
         }
 
         [Test]
+        public void OpeningTestedComputer_RequiresRetestBeforeDelivery()
+        {
+            var sim = NewSim();
+            var pc = AcceptAndBench(sim);
+            Repair(sim, pc);
+            var job = sim.State.Job(pc.jobId);
+            Assert.IsTrue(sim.Execute(Command.PowerTest(pc.id)).ok);
+            long balance = sim.State.company.moneyCents;
+
+            Assert.IsTrue(sim.Execute(Command.ToggleCase(pc.id)).ok);
+            Assert.AreEqual(JobStatus.Accepted, job.status);
+            Assert.IsFalse(sim.ReadyForPickup(pc));
+            Assert.IsTrue(sim.Execute(Command.PickUp(pc.id)).ok);
+            Assert.IsFalse(sim.Execute(Command.Place(pc.id, SpotArea.Pickup, 0)).ok);
+            Assert.AreEqual(balance, sim.State.company.moneyCents);
+
+            Assert.IsTrue(sim.Execute(Command.Place(pc.id, SpotArea.Workbench, 0)).ok);
+            var test = sim.Execute(Command.PowerTest(pc.id));
+            Assert.IsFalse(test.ok);
+            StringAssert.Contains("Seitenwand", test.message);
+            Assert.AreEqual(JobStatus.Accepted, job.status);
+            Assert.IsTrue(sim.Execute(Command.ToggleCase(pc.id)).ok);
+            Assert.IsTrue(sim.Execute(Command.PowerTest(pc.id)).ok);
+            Assert.IsTrue(sim.ReadyForPickup(pc));
+            Assert.IsTrue(sim.Execute(Command.PickUp(pc.id)).ok);
+            Assert.IsTrue(sim.Execute(Command.Place(pc.id, SpotArea.Pickup, 0)).ok);
+            Assert.AreEqual(1, sim.State.stats.jobsDelivered);
+        }
+
+        [Test]
+        public void OldRepairState_LoadsWithNoStaleDeliveryApproval()
+        {
+            var sim = NewSim();
+            var pc = AcceptAndBench(sim);
+            var job = sim.State.Job(pc.jobId);
+            job.status = JobStatus.Repaired;
+            pc.passedTest = true;
+            pc.caseOpen = true;
+            var loaded = new Simulation(sim.State, sim.Content);
+            Assert.AreEqual(JobStatus.Accepted, job.status);
+            Assert.IsFalse(loaded.ReadyForPickup(pc));
+        }
+
+        [Test]
+        public void DisconnectedGuestReturnsComputerWhenAShelfSpotFrees()
+        {
+            var sim = NewSim();
+            var pc = AcceptAndBench(sim);
+            Assert.IsTrue(sim.Execute(WithPlayer(Command.PickUp(pc.id), 2)).ok);
+            sim.State.computers.Add(new ComputerState { id = 10000, area = SpotArea.Workbench, spot = 0 });
+            for (int i = 0; i < Balance.IntakeSpots; i++)
+                sim.State.computers.Add(new ComputerState { id = 10001 + i, area = SpotArea.Intake, spot = i });
+
+            Assert.IsTrue(sim.Execute(Command.ReleaseCarried(2)).ok);
+            Assert.AreEqual(SpotArea.Carried, pc.area);
+            Assert.AreEqual(-1, pc.carriedBy, "the next peer reusing ID 2 must not own this device");
+            sim.AdvanceMinutes(1);
+            Assert.AreEqual(SpotArea.Carried, pc.area);
+            sim.State.computers.Remove(sim.State.ComputerAt(SpotArea.Intake, 0));
+            sim.AdvanceMinutes(1);
+            Assert.AreSame(pc, sim.State.ComputerAt(SpotArea.Intake, 0));
+        }
+
+        [Test]
+        public void ReopeningSavedCompanyReturnsRemoteDevicesButKeepsHostsOwn()
+        {
+            var sim = NewSim();
+            var hostPc = AcceptAndBench(sim);
+            Assert.IsTrue(sim.Execute(Command.PickUp(hostPc.id)).ok);
+            var offer = sim.State.jobs.First(j => j.status == JobStatus.Offered);
+            Assert.IsTrue(sim.Execute(Command.AcceptJob(offer.id)).ok);
+            var guestPc = sim.State.Computer(offer.computerId);
+            Assert.IsTrue(sim.Execute(WithPlayer(Command.PickUp(guestPc.id), 3)).ok);
+            var loaded = new Simulation(sim.State, sim.Content);
+            loaded.ReleaseRemoteComputers();
+            Assert.AreEqual(SpotArea.Intake, guestPc.area);
+            Assert.AreEqual(SpotArea.Carried, hostPc.area);
+            Assert.AreEqual(0, hostPc.carriedBy);
+        }
+
+        [Test]
         public void Buying_WithoutMoney_IsRejected_AndMoneyNeverGoesNegative()
         {
             var sim = NewSim();

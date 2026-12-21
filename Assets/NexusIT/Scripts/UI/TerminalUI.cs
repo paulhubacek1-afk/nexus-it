@@ -261,9 +261,11 @@ namespace NexusIT.Game
                 offers++;
                 var model = sim.Content.Model(j.modelId);
                 var row = Row(118);
-                string tag = j.regular ? $" <size=15><color={Palette.Rich(Palette.Money)}>STAMMKUNDE</color></size>" : "";
+                string tag = j.introductory ? $" <size=15><color={Palette.Rich(Palette.Accent)}>EINSTIEG</color></size>" :
+                    j.regular ? $" <size=15><color={Palette.Rich(Palette.Money)}>STAMMKUNDE</color></size>" : "";
                 Text(row, $"<b>{j.customer}</b>{tag}\n<color={Palette.Rich(Palette.TextDim)}>{model?.name}</color>\n<size=16>{Difficulty(j.difficulty)}</size>", 20, Palette.Text, 300);
-                Text(row, $"<i>{j.symptom}</i>", 19, Palette.Text, -1, 1);
+                string intro = j.introductory ? "\n<size=16>Kein Einkauf nötig. Mehr Zeit zum Ausprobieren.</size>" : "";
+                Text(row, $"<i>{j.symptom}</i>{intro}", 19, Palette.Text, -1, 1);
                 Text(row, $"<color={Palette.Rich(Palette.Money)}><b>{Money.Format(j.budgetCents)}</b></color>\n<size=16>+{j.xpReward} XP\nläuft ab in {Hud.FormatDuration(j.offeredUntilMinute - s.minute)}</size>", 20, Palette.Text, 210);
                 int id = j.id;
                 UiKit.Button(row, "Annehmen", () =>
@@ -283,7 +285,9 @@ namespace NexusIT.Game
                 if (j.status != JobStatus.Accepted && j.status != JobStatus.Repaired) continue;
                 running++;
                 var pc = s.Computer(j.computerId);
-                string where = pc == null ? "?" : pc.area == SpotArea.Intake ? "im Eingangsregal" : pc.area == SpotArea.Workbench ? "auf der Werkbank" : pc.area == SpotArea.Carried ? "wird getragen" : "im Abholregal";
+                string where = pc == null ? "Standort unbekannt" : pc.area == SpotArea.Intake ? "im Eingangsregal" :
+                    pc.area == SpotArea.Workbench ? $"auf Werkbank {pc.spot + 1}" :
+                    pc.area == SpotArea.Carried ? (pc.carriedBy < 0 ? "wartet auf freien Platz im Eingangsregal" : "wird getragen") : "im Abholregal";
                 string status = j.status == JobStatus.Repaired
                     ? $"<color={Palette.Rich(Palette.Money)}>Repariert – ins Abholregal stellen</color>"
                     : "In Arbeit";
@@ -296,8 +300,9 @@ namespace NexusIT.Game
             if (running == 0) Note("Keine laufenden Aufträge. Nimm oben eine Anfrage an – das Gerät landet im Eingangsregal neben dem Tor.");
 
             Section("So funktioniert's");
-            Note("1. Auftrag annehmen  2. PC aus dem Eingangsregal zur Werkbank tragen  3. Diagnose-Stick [{F}], Seitenwand [{E}], defekte Teile ausbauen und neue einbauen  " +
-                 "4. Software an der Werkbank-Tastatur  5. Netzschalter: Funktionstest  6. Ins Abholregal stellen – der Kunde zahlt. Schnelle Arbeit gibt Bonus und Ruf.");
+            Note("1. Auftrag annehmen und PC zur Werkbank tragen.  2. Am Gehäuse [{F}] für die Diagnose halten.  " +
+                 "3. Hardware: [{E}] am Gehäuse und an den Teilen halten. Software: Tastatur an der Werkbank benutzen.  " +
+                 "4. Gehäuse schließen, Netzschalter drücken.  5. PC ins Abholregal stellen und bezahlt werden.");
         }
 
         static string Difficulty(int d) => d <= 1 ? "Schwierigkeit: leicht" : d == 2 ? "Schwierigkeit: mittel" : "Schwierigkeit: schwer";

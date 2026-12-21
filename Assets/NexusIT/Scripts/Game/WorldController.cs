@@ -59,6 +59,52 @@ namespace NexusIT.Game
 
         public WorkbenchStation StationFor(int workbenchIndex) => _stations.TryGetValue(workbenchIndex, out var s) ? s : null;
 
+        TerminalStation _tutorialTerminal;
+
+        /// <summary>One landmark for the current instruction, without changing scene or save data.</summary>
+        public Transform TutorialLandmark(Simulation sim, TutorialStep step)
+        {
+            switch (step.action)
+            {
+                case TutorialAction.AcceptJob:
+                case TutorialAction.BuyPart:
+                case TutorialAction.BuyAntivirus:
+                case TutorialAction.BuyServer:
+                case TutorialAction.PlaceRack:
+                    if (_tutorialTerminal == null) _tutorialTerminal = FindAnyObjectByType<TerminalStation>();
+                    return _tutorialTerminal != null ? _tutorialTerminal.transform : null;
+                case TutorialAction.PlaceOnBench:
+                    return FreeTutorialLandmark(sim, SpotArea.Workbench);
+                case TutorialAction.Deliver:
+                    return FreeTutorialLandmark(sim, SpotArea.Pickup);
+                case TutorialAction.InstallOs:
+                case TutorialAction.Scan:
+                    var pc = sim.State.Computer(step.computerId);
+                    var station = pc != null ? StationFor(pc.spot) : null;
+                    return station != null ? station.transform : null;
+                case TutorialAction.None:
+                case TutorialAction.Wait:
+                    return null;
+                default:
+                    return _views.TryGetValue(step.computerId, out var view) && view != null && view.isActiveAndEnabled
+                        ? view.transform : null;
+            }
+        }
+
+        Transform FreeTutorialLandmark(Simulation sim, SpotArea area)
+        {
+            SpotAnchor best = null;
+            foreach (var anchor in _anchors.Values)
+            {
+                if (anchor == null || !anchor.isActiveAndEnabled || anchor.area != area) continue;
+                if (best != null && anchor.index >= best.index) continue;
+                if (sim.State.ComputerAt(area, anchor.index) != null) continue;
+                if (area == SpotArea.Workbench && (!sim.WorkbenchExists(anchor.index) || sim.State.BenchOwner(anchor.index) != null)) continue;
+                best = anchor;
+            }
+            return best != null ? best.transform : null;
+        }
+
         // Placed workbenches (phase 3) bring their own anchor and station at runtime.
         public void RegisterAnchor(SpotAnchor a) => _anchors[(a.area, a.index)] = a;
         public void RegisterStation(WorkbenchStation s) => _stations[s.workbenchIndex] = s;

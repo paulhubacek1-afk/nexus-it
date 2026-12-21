@@ -7,6 +7,7 @@ namespace NexusIT.Game
     public static class NexusInput
     {
         static InputActionMap _map;
+        static bool _gamepadHints;
 
         public static InputAction Move { get; private set; }
         public static InputAction Look { get; private set; }
@@ -71,6 +72,8 @@ namespace NexusIT.Game
                 try { _map.LoadBindingOverridesFromJson(saved); }
                 catch (System.Exception e) { Debug.LogWarning("Tastenbelegung konnte nicht geladen werden: " + e.Message); _map.RemoveAllBindingOverrides(); }
             }
+            foreach (var action in _map.actions) action.performed += OnPerformed;
+
             Rebindable = new[]
             {
                 new RebindEntry("Interagieren 1", Primary, KeyboardBinding(Primary)),
@@ -123,11 +126,22 @@ namespace NexusIT.Game
             return string.IsNullOrWhiteSpace(s) ? "?" : s.Trim().ToUpperInvariant();
         }
 
+        static void OnPerformed(InputAction.CallbackContext ctx)
+        {
+            var device = ctx.control?.device;
+            if (!(device is Gamepad) && !(device is Keyboard) && !(device is Mouse)) return;
+            bool usingGamepad = device is Gamepad;
+            if (_gamepadHints == usingGamepad) return;
+            _gamepadHints = usingGamepad;
+            BindingsVersion++;
+        }
+
         /// <summary>Key shown in prompts for an interaction key (E, F, R by default).</summary>
         public static string KeyName(InteractKey k)
         {
             if (_map == null) Build();
-            return k == InteractKey.Primary ? Rebindable[0].KeyLabel : k == InteractKey.Secondary ? Rebindable[1].KeyLabel : Rebindable[2].KeyLabel;
+            int index = k == InteractKey.Primary ? 0 : k == InteractKey.Secondary ? 1 : 2;
+            return _gamepadHints ? Label(Rebindable[index].action, 1) : Rebindable[index].KeyLabel;
         }
 
         /// <summary>Replaces {E}, {F}, {R}, {INV} and {MOVE} in a text with the keys currently bound.</summary>
@@ -136,8 +150,11 @@ namespace NexusIT.Game
             if (string.IsNullOrEmpty(text) || text.IndexOf('{') < 0) return text;
             if (_map == null) Build();
             return text.Replace("{E}", KeyName(InteractKey.Primary)).Replace("{F}", KeyName(InteractKey.Secondary))
-                       .Replace("{R}", KeyName(InteractKey.Tertiary)).Replace("{INV}", Rebindable[3].KeyLabel)
-                       .Replace("{MOVE}", Rebindable[5].KeyLabel + Rebindable[7].KeyLabel + Rebindable[6].KeyLabel + Rebindable[8].KeyLabel);
+                       .Replace("{R}", KeyName(InteractKey.Tertiary)).Replace("{INV}", _gamepadHints ? Label(Inventory, 2) : Rebindable[3].KeyLabel)
+                       .Replace("{MOVE}", _gamepadHints ? "Linker Stick" :
+                           Rebindable[5].KeyLabel + Rebindable[7].KeyLabel + Rebindable[6].KeyLabel + Rebindable[8].KeyLabel)
+                       .Replace("{LOOK}", _gamepadHints ? "Rechter Stick" : "Maus")
+                       .Replace("{PAUSE}", _gamepadHints ? Label(Pause, 1) : Label(Pause, 0));
         }
 
         /// <summary>Waits for the next key and binds it. Esc cancels. A key used elsewhere swaps places with this one.</summary>

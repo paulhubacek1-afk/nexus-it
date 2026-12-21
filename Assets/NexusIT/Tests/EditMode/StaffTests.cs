@@ -137,17 +137,23 @@ namespace NexusIT.Tests
             var sim = StaffSim();
             var e = HireTech(sim);
             var job = sim.State.jobs.First(j => j.status == JobStatus.Offered);
+            // Keep a genuine repair open until payday. A free software reinstall could earn enough to pay wages.
+            job.faultyParts.Clear();
+            job.faultOs = OsState.Infected;
+            Assert.IsFalse(sim.HasTool(ToolKind.AntivirusUsb));
             Assert.IsTrue(sim.Execute(Command.AcceptJob(job.id)).ok);
-            sim.AdvanceMinutes(1);
-            int pcId = e.computerId;
-            e.motivation = 5;
-            sim.State.company.moneyCents = 0;   // payday without money
             long day = 24 * 60;
             long morning = (sim.State.minute / day + 1) * day + Balance.DayStartHour * 60;
+            job.deadlineMinute = morning + 60;
+            sim.AdvanceMinutes(1);
+            Assert.AreEqual(job.computerId, e.computerId, "technician claimed the test job");
+            e.motivation = 5;
+            sim.State.company.moneyCents = 0;
             sim.AdvanceMinutes((int)(morning - sim.State.minute));
             Assert.IsNull(sim.State.Employee(e.id), "quit");
-            var pc = sim.State.Computer(pcId);
-            if (pc != null) Assert.AreEqual(SpotArea.Intake, pc.area, "unfinished PC back on the intake shelf");
+            var pc = sim.State.Computer(job.computerId);
+            Assert.IsNotNull(pc, "the customer's device still exists");
+            Assert.AreEqual(SpotArea.Intake, pc.area, "unfinished PC back on the intake shelf");
         }
 
         [Test]
