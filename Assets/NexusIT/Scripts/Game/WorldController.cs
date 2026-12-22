@@ -82,6 +82,17 @@ namespace NexusIT.Game
                     var pc = sim.State.Computer(step.computerId);
                     var station = pc != null ? StationFor(pc.spot) : null;
                     return station != null ? station.transform : null;
+                case TutorialAction.InstallServer:
+                    return FacilityController.Instance != null ? FacilityController.Instance.FirstServerSlotTarget(sim) : null;
+                case TutorialAction.ConnectServer:
+                    return FacilityController.Instance != null ? FacilityController.Instance.ServerCableTarget(sim) : null;
+                case TutorialAction.RemovePart:
+                case TutorialAction.InstallPart:
+                    return _views.TryGetValue(step.computerId, out var pcView) && pcView != null && pcView.isActiveAndEnabled
+                        ? pcView.TutorialPartTarget(step.part, step.action == TutorialAction.InstallPart) : null;
+                case TutorialAction.Test:
+                    return _views.TryGetValue(step.computerId, out var testView) && testView != null && testView.isActiveAndEnabled
+                        ? testView.TutorialPowerTarget : null;
                 case TutorialAction.None:
                 case TutorialAction.Wait:
                     return null;

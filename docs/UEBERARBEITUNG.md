@@ -8,7 +8,8 @@ Firmenfortschritt und die Wirtschaftswerte außerhalb des Einstiegs bleiben erha
 
 - **Einstieg:** Ein markierter, optionaler Auftrag zeigt den ganzen Ablauf ohne Teilekauf und gibt mehr Zeit.
   Andere Aufträge bleiben frei wählbar. Die Anleitung nennt immer den nächsten Handgriff, das Ziel und die
-  aktuell belegte Taste. Im Blickfeld markiert sie das passende Objekt. Die erste Auszahlung zeigt, wie es
+  aktuell belegte Taste. Im Blickfeld markiert sie das passende Objekt, bei Reparaturen den konkreten
+  Steckplatz (beim Kühler-Einbau den Prozessor) bzw. den Netzschalter. Die erste Auszahlung zeigt, wie es
   mit der Miete weitergeht. Tipps lassen sich weiterhin abschalten.
 - **Werkbank:** Die Ersatzteilauswahl bietet nur passende, nicht bereits als defekt bekannte Teile an.
   Der Guide erklärt auch Kühler, Antivirus-USB und die Diagnose von Gebrauchtteilen.
@@ -16,6 +17,7 @@ Firmenfortschritt und die Wirtschaftswerte außerhalb des Einstiegs bleiben erha
   Funktionstest nötig, bevor ein Gerät abgegeben werden kann.
 - **Serverraum:** Ein eigener Guide beginnt im Anbau und führt vom Rack über Kauf und Einbau zum
   ersten Online-Server. Er berücksichtigt einen bereits gekauften Server, belegte Racks und fehlenden Strom.
+  Beim Platzieren bleiben die Tasten sichtbar; freie Einschübe und Kabelanschlüsse werden markiert.
 - **Speichern und Koop:** Ein fehlgeschlagenes Autosave schließt das laufende Spiel nicht. Fehler sind
   im Menü sichtbar. Geräte getrennter Gäste bleiben nicht beim nächsten Nutzer derselben Gast-ID
   hängen, sondern kehren auf einen freien Platz zurück. Ältere Spielstände werden weiter gelesen.
@@ -34,5 +36,13 @@ Firmenfortschritt und die Wirtschaftswerte außerhalb des Einstiegs bleiben erha
 **Prüfstand:** 129 automatisierte C#-Tests bestanden. Core und Spielcode kompilieren gegen die
 Unity-Bibliotheken des vorhandenen Windows-Builds. Unity-Editor, Windows-Spielstart und ein
 Relay-Spiel über zwei echte Internetanschlüsse wurden damit nicht geprüft.
+
+Für den Controller-Test: Terminal öffnen (der erste Auftrag darf dadurch noch nicht angenommen werden),
+nach Loslassen mit der UI navigieren, den Einstiegsauftrag auswählen und prüfen, dass ein Listen-Refresh
+den Fokus nicht auf ein anderes Angebot verschiebt.
+
+Vor einem Windows-Test mit vorhandenen Spielständen das Spiel schließen und den Ordner
+`%USERPROFILE%\AppData\LocalLow\NEXUS IT\NEXUS IT\saves` separat sichern.
+Auch ein Testbuild in einem anderen Ordner verwendet denselben Autosave.
 
 Der vorhandene Windows-Download ist noch der alte Build. Er enthält diese Änderungen nicht.

@@ -5,6 +5,7 @@ using NexusIT.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace NexusIT.Game
 {
@@ -30,6 +31,7 @@ namespace NexusIT.Game
         Coroutine _crt;
         bool _dirty;
         float _refreshTimer;
+        Button _firstJobButton, _starterJobButton;
 
         public bool IsOpen => _open;
 
@@ -155,14 +157,30 @@ namespace NexusIT.Game
             foreach (var g in _canvas.GetComponentsInChildren<GraphicRaycaster>()) g.enabled = true;
             _scan.rectTransform.localScale = Vector3.one;
             Show(_tab);
+            // Wait for the opening input to be released so the same gamepad press cannot accept a job.
+            StartCoroutine(FocusAfterOpen());
             _crt = StartCoroutine(PowerOn());
             Sfx.Play(SfxId.Beep, 0.35f, 0.02f);
+        }
+
+        IEnumerator FocusAfterOpen()
+        {
+            yield return null;
+            while (_open && NexusInput.Primary.IsPressed()) yield return null;
+            if (!_open || EventSystem.current == null) yield break;
+            var selected = EventSystem.current.currentSelectedGameObject;
+            if (selected != null && selected.transform.IsChildOf(_canvas.transform)) yield break;
+            var initial = _tab == Tab.Jobs ? (_starterJobButton != null ? _starterJobButton : _firstJobButton) : null;
+            Focus(initial != null ? initial : _tabButtons[_tab]);
         }
 
         public void Close()
         {
             if (!_open) return;
             _open = false;
+            var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            if (selected != null && selected.transform.IsChildOf(_canvas.transform))
+                EventSystem.current.SetSelectedGameObject(null);
             if (_crt != null) StopCoroutine(_crt);
             if (isActiveAndEnabled && _canvas.gameObject.activeSelf) _crt = StartCoroutine(PowerOff());
             else _canvas.gameObject.SetActive(false);
@@ -191,7 +209,11 @@ namespace NexusIT.Game
 
         void Show(Tab tab)
         {
-            if (tab != _tab)
+            bool tabChanged = tab != _tab;
+            var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            bool hadContentFocus = selected != null && selected.transform.IsChildOf(_content);
+            string selectedName = hadContentFocus ? selected.name : null;
+            if (tabChanged)
             {
                 var scroll = _content.GetComponentInParent<ScrollRect>();
                 if (scroll != null) scroll.verticalNormalizedPosition = 1f;
@@ -202,6 +224,7 @@ namespace NexusIT.Game
             _refreshTimer = 5f; // deadlines and timers tick down
             foreach (var kv in _tabButtons)
                 kv.Value.GetComponent<Image>().color = kv.Key == tab ? new Color(Palette.Accent.r, Palette.Accent.g, Palette.Accent.b, 0.35f) : new Color(1, 1, 1, 0.07f);
+            _firstJobButton = _starterJobButton = null;
             UiKit.Clear(_content);
             var sim = GameRoot.Instance.Sim;
             switch (tab)
@@ -216,6 +239,22 @@ namespace NexusIT.Game
                 case Tab.Bank: BuildBank(sim); break;
                 case Tab.Company: BuildCompany(sim); break;
             }
+            if (_open && hadContentFocus)
+            {
+                Button sameJob = null;
+                if (!tabChanged && selectedName != null && selectedName.StartsWith("AcceptJob_"))
+                    foreach (var b in _content.GetComponentsInChildren<Button>())
+                        if (b.name == selectedName && b.interactable) { sameJob = b; break; }
+                // Restore an offer by stable job ID, never by row number (offers may expire while focused).
+                // Other rebuilt controls return to the tab, rather than selecting a different purchase.
+                Focus(sameJob != null ? sameJob : _tabButtons[tab]);
+            }
+        }
+
+        static void Focus(Button button)
+        {
+            if (button != null && button.interactable && EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(button.gameObject);
         }
 
         // ------------------------------------------------------------------ rows
@@ -268,12 +307,18 @@ namespace NexusIT.Game
                 Text(row, $"<i>{j.symptom}</i>{intro}", 19, Palette.Text, -1, 1);
                 Text(row, $"<color={Palette.Rich(Palette.Money)}><b>{Money.Format(j.budgetCents)}</b></color>\n<size=16>+{j.xpReward} XP\nläuft ab in {Hud.FormatDuration(j.offeredUntilMinute - s.minute)}</size>", 20, Palette.Text, 210);
                 int id = j.id;
-                UiKit.Button(row, "Annehmen", () =>
+                var accept = UiKit.Button(row, "Annehmen", () =>
                 {
                     var r = GameRoot.Instance.Execute(Command.AcceptJob(id));
                     if (r.ok) Sfx.Play(SfxId.Confirm);
                     Show(Tab.Jobs);
                 }, 180, 56, accent: true);
+                accept.gameObject.name = "AcceptJob_" + id;
+                var focusColors = accept.colors;
+                focusColors.selectedColor = focusColors.highlightedColor;
+                accept.colors = focusColors;
+                if (_firstJobButton == null) _firstJobButton = accept;
+                if (j.introductory && _starterJobButton == null) _starterJobButton = accept;
             }
             if (offers == 0) Note("Gerade keine Anfragen. Neue Kunden melden sich laufend – ein besserer Ruf bringt mehr Anfragen.");
 

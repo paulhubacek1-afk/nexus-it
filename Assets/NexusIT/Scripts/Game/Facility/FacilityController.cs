@@ -98,6 +98,61 @@ namespace NexusIT.Game
             }
         }
 
+        public Transform FirstServerSlotTarget(Simulation sim)
+        {
+            foreach (var furniture in sim.State.facility.furniture)
+            {
+                if (sim.Content.Furniture(furniture.defId)?.kind != FurnitureKind.ServerRack) continue;
+                if (!_furniture.TryGetValue(furniture.uid, out var view) || view == null) continue;
+                var target = view.FirstFreeSlotTarget(sim);
+                if (target != null) return target;
+            }
+            return null;
+        }
+
+        public Transform ServerCableTarget(Simulation sim)
+        {
+            RackDevice server = null;
+            foreach (var device in sim.State.facility.devices)
+                if (sim.Content.Device(device.defId)?.kind == DeviceKind.Server) { server = device; break; }
+            if (server == null || sim.State.facility.breakerTripped ||
+                sim.State.company.moneyCents < Balance.CableCostCents) return null;
+            if (server.failed || sim.State.facility.overheated)
+                return _furniture.TryGetValue(server.rackUid, out var view) && view != null
+                    ? view.DeviceTarget(server.uid) : null;
+
+            var cables = CableController.Instance;
+            if (cables != null && cables.HasPending)
+            {
+                if (cables.PendingDevice != server.uid) return FreePortTarget(sim, server.uid);
+                var router = FreePortTarget(sim, Simulation.RouterDeviceId);
+                if (router != null) return router;
+                foreach (var d in sim.State.facility.devices)
+                    if (d.online && sim.Content.Device(d.defId)?.kind == DeviceKind.Switch)
+                    {
+                        var port = FreePortTarget(sim, d.uid);
+                        if (port != null) return port;
+                    }
+                return null;
+            }
+
+            // Once wired, the tutorial suggests checking the existing route; don't highlight an occupied port.
+            for (int p = 0; p < sim.PortCount(server.uid); p++)
+                if (sim.CableAt(server.uid, p) != null) return null;
+            return FreePortTarget(sim, server.uid);
+        }
+
+        Transform FreePortTarget(Simulation sim, int device)
+        {
+            for (int p = 0; p < sim.PortCount(device); p++)
+            {
+                if (sim.CableAt(device, p) != null) continue;
+                var port = Port(device, p);
+                if (port != null && port.isActiveAndEnabled) return port.transform;
+            }
+            return null;
+        }
+
         public void RefreshCables()
         {
             foreach (var c in _cables) if (c != null) Destroy(c.gameObject);

@@ -96,7 +96,7 @@ namespace NexusIT.Core
                 return At(3, "CPU freilegen", "Schau den CPU-Kühler an und halte {E}, um ihn vor dem Prozessor auszubauen.",
                     TutorialAction.RemovePart, PartType.Cooler);
             if (broken != null)
-                return At(3, "Defektes Teil ausbauen", $"Schau das markierte Teil an: {PartTypeNames.German(broken.slot)}. Halte {{E}} zum Ausbauen.",
+                return At(3, "Defektes Teil ausbauen", $"Schau das defekte Teil an: {PartTypeNames.German(broken.slot)}. Halte {{E}} zum Ausbauen.",
                     TutorialAction.RemovePart, broken.slot);
 
             if (empty != null)

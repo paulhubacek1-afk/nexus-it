@@ -17,6 +17,7 @@ namespace NexusIT.Game
         public ComputerState State => GameRoot.Instance?.Sim?.State.Computer(ComputerId);
 
         Transform _panel;
+        Transform _powerButton;
         Vector3 _panelClosedPos;
         Coroutine _panelTween;
         bool _panelShownOpen;
@@ -33,6 +34,16 @@ namespace NexusIT.Game
             view.Refresh(instant: true);
             return view;
         }
+
+        /// <summary>The physical interaction target, not the origin of the entire case.</summary>
+        public Transform TutorialPartTarget(PartType part, bool installing)
+        {
+            // The empty cooler socket overlaps the CPU: mounting is a secondary hold on the CPU itself.
+            if (installing && part == PartType.Cooler) part = PartType.Cpu;
+            return _sockets.TryGetValue(part, out var socket) && socket != null ? socket.transform : null;
+        }
+
+        public Transform TutorialPowerTarget => _powerButton;
 
         void Build(ComputerModel model)
         {
@@ -65,6 +76,7 @@ namespace NexusIT.Game
             power.transform.localRotation = Quaternion.Euler(90, 0, 0);
             power.transform.localScale = new Vector3(0.045f, 0.01f, 0.045f); // easier to aim at than the real thing
             power.AddComponent<PowerButtonView>().Init(this);
+            _powerButton = power.transform;
             _powerLed = Prim.Box(t, "PowerLed", new Vector3(-w * 0.25f, h * 0.9f, d / 2 + 0.002f), new Vector3(0.012f, 0.012f, 0.004f), Mats.Get(Palette.Shadow), false).GetComponent<Renderer>();
 
             // Part sockets (positions inside the case; the cooler physically covers the CPU like in a real PC)

@@ -334,6 +334,24 @@ namespace NexusIT.Game
             }
         }
 
+        public Transform FirstFreeSlotTarget(Simulation sim)
+        {
+            foreach (var zone in _slotObjects)
+            {
+                if (zone == null || !zone.activeInHierarchy) continue;
+                var slot = zone.GetComponent<RackSlotView>();
+                if (slot != null && sim.DeviceInRack(uid, slot.slot) == null) return zone.transform;
+            }
+            return null;
+        }
+
+        public Transform DeviceTarget(int deviceId)
+        {
+            foreach (var device in _devices)
+                if (device != null && device.uid == deviceId && device.isActiveAndEnabled) return device.transform;
+            return null;
+        }
+
         public void RefreshStatus()
         {
             foreach (var dv in _devices) if (dv != null) dv.RefreshStatus();

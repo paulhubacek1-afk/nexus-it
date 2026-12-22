@@ -179,7 +179,7 @@ namespace NexusIT.Game
             tip.gameObject.SetActive(false);
 
             _tipMarker = UiKit.Label(root, "FirstStepsLandmark", "", 16, Palette.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
-            _tipMarker.rectTransform.sizeDelta = new Vector2(290, 28);
+            _tipMarker.rectTransform.sizeDelta = new Vector2(290, 48);
             _tipMarker.outlineColor = Palette.Shadow;
             _tipMarker.outlineWidth = 0.3f;
             _tipMarker.gameObject.SetActive(false);
@@ -365,15 +365,19 @@ namespace NexusIT.Game
             bool payout = GameSettings.ShowTips && Time.unscaledTime < _firstPayoutExpiry;
             if (GameSettings.ShowTips && !step.Active && !payout)
                 step = Tutorial.ServerStep(sim, CableController.Instance != null && CableController.Instance.HasPending);
-            bool show = (step.Active || payout) && root.Shell == ShellState.Playing && !root.UiCapturesInput && !BuildModeController.Active;
+            bool placingRack = BuildModeController.Active && step.action == TutorialAction.PlaceRack;
+            bool show = (step.Active || payout) && root.Shell == ShellState.Playing && !root.UiCapturesInput &&
+                (!BuildModeController.Active || placingRack);
             if (_tipBox.gameObject.activeSelf != show) _tipBox.gameObject.SetActive(show);
-            UpdateTutorialLandmark(show && step.Active, sim, step);
+            UpdateTutorialLandmark(show && step.Active && !placingRack, sim, step);
             if (!show) { _tipStep = -1; return; }
 
             int phase = step.Active ? step.index : Tutorial.Steps;
             int total = step.Active ? step.count : Tutorial.Steps;
             string title = step.Active ? step.title : "Erster Auftrag erledigt";
-            string text = step.Active ? NexusInput.Fill(step.text) : FirstPayoutText(sim);
+            string text = placingRack
+                ? NexusInput.Fill("Schau auf eine freie Bodenfläche im Anbau. {R} drehen · {E} aufstellen · {F} abbrechen.")
+                : step.Active ? NexusInput.Fill(step.text) : FirstPayoutText(sim);
             string heading = $"{title.ToUpperInvariant()}  <color={Palette.Rich(Palette.TextDim)}>{phase}/{total}</color>";
             if (_tipTitle.text != heading) _tipTitle.text = heading;
             _tipProgress.fillAmount = phase / (float)total;
@@ -409,14 +413,17 @@ namespace NexusIT.Game
                 if (_tipCamera == null || !_tipCamera.isActiveAndEnabled) _tipCamera = Camera.main;
                 if (_tipCamera != null)
                 {
-                    Vector3 screen = _tipCamera.WorldToScreenPoint(landmark.position + Vector3.up * 0.65f);
-                    visible = screen.z > 1.2f && screen.x > 40f && screen.x < Screen.width - 40f &&
+                    bool precise = step.action == TutorialAction.RemovePart || step.action == TutorialAction.InstallPart ||
+                        step.action == TutorialAction.Test || step.action == TutorialAction.InstallServer || step.action == TutorialAction.ConnectServer;
+                    var markerPosition = landmark.position + (precise ? Vector3.zero : Vector3.up * 0.5f);
+                    Vector3 screen = _tipCamera.WorldToScreenPoint(markerPosition);
+                    visible = screen.z > (precise ? 0.15f : 1.2f) && screen.x > 40f && screen.x < Screen.width - 40f &&
                         screen.y > 55f && screen.y < Screen.height - 70f;
                     if (visible && RectTransformUtility.ScreenPointToLocalPointInRectangle(
                         (RectTransform)_canvas.transform, new Vector2(screen.x, screen.y), null, out var point))
                     {
-                        _tipMarker.rectTransform.anchoredPosition = point;
-                        string label = "▼  " + step.title;
+                        _tipMarker.rectTransform.anchoredPosition = point + new Vector2(0, 24);
+                        string label = step.title + "\n▼";
                         if (_tipMarker.text != label) _tipMarker.text = label;
                     }
                     else visible = false;
