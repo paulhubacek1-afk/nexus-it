@@ -196,12 +196,7 @@ namespace NexusIT.Core
             {
                 case TenderKind.Service: return TechnicianCount >= t.need;
                 case TenderKind.Hosting:
-                {
-                    int used = ReservedServers;
-                    foreach (var x in MK.tenders)
-                        if (x != t && x.kind == TenderKind.Hosting && x.status == TenderStatus.Running) used += x.need;
-                    return OnlineServerCount - used >= t.need;
-                }
+                    return HostingCapacityExcept(t) >= t.need;
                 case TenderKind.Software:
                 {
                     var p = Product(t.defId);
@@ -216,7 +211,7 @@ namespace NexusIT.Core
             switch (t.kind)
             {
                 case TenderKind.Service: return $"Wartungsvertrag: mindestens {t.need} IT-Techniker im Team";
-                case TenderKind.Hosting: return $"Hosting: {t.need} freie Server dauerhaft online";
+                case TenderKind.Hosting: return $"Hosting: {t.need} Server online (Prüfung morgens)";
                 case TenderKind.Software: return $"Software: {SoftwareCatalog.Get(t.defId)?.name} mit mindestens {t.need} % Qualität";
             }
             return "";

@@ -14,6 +14,8 @@ namespace NexusIT.Game
     {
         public const int AutosaveSlot = 0;
         public const int SlotCount = 4; // 0 = autosave, 1..3 manual
+        public const int PreviousCompanySlot = SlotCount; // read-only recovery entry
+        public static bool HasAutosaveFile => File.Exists(PathFor(AutosaveSlot));
 
         [Serializable]
         class SaveFile
@@ -36,11 +38,30 @@ namespace NexusIT.Game
         }
 
         static string Dir => Path.Combine(Application.persistentDataPath, "saves");
-        static string PathFor(int slot) => Path.Combine(Dir, slot == AutosaveSlot ? "autosave.json" : $"slot{slot}.json");
+        static string PathFor(int slot) => slot == PreviousCompanySlot
+            ? CompanySaveArchive.Latest(Dir)
+            : Path.Combine(Dir, slot == AutosaveSlot ? "autosave.json" : $"slot{slot}.json");
+
+        /// <summary>Archive the original bytes before replacing the autosave. Ordinary
+        /// autosaves never touch these snapshots. Older snapshots remain in the archive folder.</summary>
+        public static bool SaveNewCompany(GameState state, out string error)
+        {
+            try
+            {
+                CompanySaveArchive.PreserveAutosave(Dir);
+            }
+            catch (Exception e)
+            {
+                error = "Vorheriger Autosave konnte nicht gesichert werden: " + e.Message;
+                return false;
+            }
+            return Save(AutosaveSlot, state, out error);
+        }
 
         public static bool Save(int slot, GameState state, out string error)
         {
             error = null;
+            if (slot < 0 || slot >= SlotCount) { error = "Dieser Spielstand ist schreibgeschützt."; return false; }
             try
             {
                 Directory.CreateDirectory(Dir);
@@ -82,12 +103,12 @@ namespace NexusIT.Game
         public static SlotInfo Info(int slot)
         {
             var info = new SlotInfo { slot = slot };
-            string path = PathFor(slot);
-            if (!File.Exists(path)) return info;
             try
             {
+                string path = PathFor(slot);
+                if (!File.Exists(path)) return info;
                 var file = JsonUtility.FromJson<SaveFile>(File.ReadAllText(path));
-                if (file?.state == null) return info;
+                if (file?.state == null || file.game != "NEXUS IT") return info;
                 info.exists = true;
                 info.company = file.state.company.name;
                 info.day = file.state.Day;
@@ -102,7 +123,7 @@ namespace NexusIT.Game
         public static bool AnyExists()
         {
             for (int i = 0; i < SlotCount; i++) if (Info(i).exists) return true;
-            return false;
+            return Info(PreviousCompanySlot).exists;
         }
 
         public static int MostRecentSlot()
@@ -114,7 +135,7 @@ namespace NexusIT.Game
                 var info = Info(i);
                 if (info.exists && info.savedAt >= bestTime) { best = i; bestTime = info.savedAt; }
             }
-            return best;
+            return best < 0 && Info(PreviousCompanySlot).exists ? PreviousCompanySlot : best;
         }
     }
 }

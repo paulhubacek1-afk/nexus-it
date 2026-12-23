@@ -26,7 +26,9 @@ namespace NexusIT.Game
         TextMeshProUGUI _prompt, _slotsTitle, _slotsNote, _pauseNote, _endStats;
         RectTransform _slotList;
         TMP_InputField _companyInput;
-        Button _continueBtn;
+        Button _continueBtn, _startNewBtn;
+        TextMeshProUGUI _newGameNote;
+        bool _transitioning;
         bool _slotsForSave;
         RectTransform _returnTo;
         TextMeshProUGUI _name, _tag;
@@ -73,7 +75,7 @@ namespace NexusIT.Game
             buttons.Anchor(new Vector2(0.5f, 0.38f), new Vector2(0.5f, 0.38f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(380, 430));
             UiKit.VList(buttons, 12, 0, TextAnchor.UpperCenter);
             _continueBtn = UiKit.Button(buttons, "Fortsetzen", ContinueLatest, 380, 58, accent: true);
-            UiKit.Button(buttons, "Neues Spiel", () => Show(_newGame), 380, 58);
+            UiKit.Button(buttons, "Neues Spiel", OpenNewGame, 380, 58);
             UiKit.Button(buttons, "Spielstand laden", () => OpenSlots(false, _title), 380, 58);
             UiKit.Button(buttons, "NEXUS CONNECT", OpenConnect, 380, 58);
             UiKit.Button(buttons, "Einstellungen", () => OpenSettings(_title), 380, 58);
@@ -83,15 +85,18 @@ namespace NexusIT.Game
 
             // ---------------- New game: company name
             _newGame = Screen(root, "NewGame", 0.75f);
-            var ngBox = Box(_newGame, new Vector2(760, 360), "NEUES UNTERNEHMEN");
+            var ngBox = Box(_newGame, new Vector2(760, 450), "NEUES UNTERNEHMEN");
             var hint = UiKit.Label(ngBox, "Hint", "Wie heißt deine Firma? Du startest in einer heruntergekommenen Garage mit 250 € und ohne Kunden.", 20, Palette.TextDim);
             UiKit.Size(hint, -1, 60);
             _companyInput = Input(ngBox, "Garagen-IT");
+            _newGameNote = UiKit.Label(ngBox, "ArchiveWarning", "", 19, Palette.Warning, TextAlignmentOptions.Center);
+            _newGameNote.richText = false;
+            UiKit.Size(_newGameNote, -1, 94);
             var ngRow = UiKit.Rect(ngBox, "Row");
             UiKit.HList(ngRow, 16, 0, TextAnchor.MiddleCenter);
             UiKit.Size(ngRow, -1, 60);
             UiKit.Button(ngRow, "Zurück", () => Show(_title), 220);
-            UiKit.Button(ngRow, "Garage aufsperren", StartNew, 300, 56, accent: true);
+            _startNewBtn = UiKit.Button(ngRow, "Garage aufsperren", StartNew, 340, 56, accent: true);
 
             // ---------------- NEXUS CONNECT: join a co-op game
             _connect = Screen(root, "Connect", 0.8f);
@@ -139,11 +144,11 @@ namespace NexusIT.Game
 
             // ---------------- Slots
             _slots = Screen(root, "Slots", 0.8f);
-            var sBox = Box(_slots, new Vector2(820, 620), "");
+            var sBox = Box(_slots, new Vector2(820, 700), "");
             _slotsTitle = sBox.GetChild(0).GetComponent<TextMeshProUGUI>();
             _slotList = UiKit.Rect(sBox, "List");
             UiKit.VList(_slotList, 10);
-            UiKit.Size(_slotList, -1, 300);
+            UiKit.Size(_slotList, -1, 350);
             _slotsNote = UiKit.Label(sBox, "SlotStatus", "", 19, Palette.Warning, TextAlignmentOptions.Center);
             _slotsNote.richText = false;
             UiKit.Size(_slotsNote, -1, 72);
@@ -196,7 +201,7 @@ namespace NexusIT.Game
             var eRow = UiKit.Rect(_ended, "Row");
             eRow.Anchor(new Vector2(0.5f, 0.3f), new Vector2(0.5f, 0.3f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 60));
             UiKit.HList(eRow, 20, 0, TextAnchor.MiddleCenter);
-            UiKit.Button(eRow, "Neu anfangen", () => Show(_newGame), 320, 58, accent: true);
+            UiKit.Button(eRow, "Neu anfangen", OpenNewGame, 320, 58, accent: true);
             UiKit.Button(eRow, "Hauptmenü", ReturnToTitle, 320, 58);
 
             // ---------------- Fade overlay (palette shadow, never pure black)
@@ -341,7 +346,13 @@ namespace NexusIT.Game
             StartCoroutine(_nameGlitch.Burst());
         }
 
-        void FadeThen(Action action) => StartCoroutine(FadeRoutine(action));
+        void FadeThen(Action action)
+        {
+            if (_transitioning) return;
+            _transitioning = true;
+            _fade.raycastTarget = true;
+            StartCoroutine(FadeRoutine(action));
+        }
 
         IEnumerator FadeRoutine(Action action)
         {
@@ -349,12 +360,36 @@ namespace NexusIT.Game
             yield return Ease.Tween(0.3f, k => _fade.color = new Color(c.r, c.g, c.b, k), Ease.OutCubic);
             action?.Invoke();
             yield return Ease.Tween(0.3f, k => _fade.color = new Color(c.r, c.g, c.b, 1f - k), Ease.OutCubic);
+            _fade.raycastTarget = false;
+            _transitioning = false;
+        }
+
+        void OpenNewGame()
+        {
+            if (_transitioning) return;
+            var old = SaveSystem.Info(SaveSystem.AutosaveSlot);
+            bool exists = SaveSystem.HasAutosaveFile;
+            _newGameNote.text = exists
+                ? (old.exists ? $"Der Autosave von {old.company} (Tag {old.day}) wird ersetzt." : "Der vorhandene Autosave wird ersetzt.") +
+                  "\nEr bleibt als Sicherheitskopie unter „Spielstand laden“ erhalten. Manuelle Slots bleiben bestehen."
+                : "Dieses Unternehmen erhält einen neuen Autosave.";
+            UiKit.SetButtonLabel(_startNewBtn, exists ? "Sichern & neu starten" : "Garage aufsperren");
+            Show(_newGame);
         }
 
         void StartNew()
         {
+            if (_transitioning) return;
+            _startNewBtn.interactable = false;
             string name = _companyInput.text;
-            FadeThen(() => GameRoot.Instance.NewGame(name));
+            FadeThen(() =>
+            {
+                bool ok = GameRoot.Instance.NewGame(name, out var error);
+                _startNewBtn.interactable = true;
+                if (ok) return;
+                _newGameNote.text = "Neustart fehlgeschlagen. Das bisherige Spiel bleibt erhalten. " + error;
+                Sfx.Play(SfxId.Error);
+            });
         }
 
         void ContinueLatest()
@@ -535,7 +570,8 @@ namespace NexusIT.Game
         void OpenSlots(bool forSave, RectTransform returnTo)
         {
             _slotsForSave = forSave;
-            _slotsNote.text = "";
+            _slotsNote.color = Palette.TextDim;
+            _slotsNote.text = forSave ? "" : "„Vorherige Firma“ lädt die letzte Sicherheitskopie und sichert dabei auch den aktuellen Autosave.";
             _returnTo = returnTo;
             _slotsTitle.text = forSave ? "SPIELSTAND SPEICHERN" : "SPIELSTAND LADEN";
             RebuildSlots();
@@ -545,10 +581,10 @@ namespace NexusIT.Game
         void RebuildSlots()
         {
             UiKit.Clear(_slotList);
-            for (int i = forSaveStart(); i < SaveSystem.SlotCount; i++)
+            for (int i = forSaveStart(); i < (_slotsForSave ? SaveSystem.SlotCount : SaveSystem.PreviousCompanySlot + 1); i++)
             {
                 var info = SaveSystem.Info(i);
-                string label = (i == SaveSystem.AutosaveSlot ? "Autosave" : $"Slot {i}") + "  ·  " +
+                string label = (i == SaveSystem.AutosaveSlot ? "Autosave" : i == SaveSystem.PreviousCompanySlot ? "Vorherige Firma" : $"Slot {i}") + "  ·  " +
                                (info.exists ? $"{info.company} · Tag {info.day} · {Money.Format(info.moneyCents)} · Lv {info.level} · {info.savedAt.ToLocalTime():dd.MM. HH:mm}" : "leer");
                 int slot = i;
                 var b = UiKit.Button(_slotList, label, () => OnSlot(slot), 740, 60);

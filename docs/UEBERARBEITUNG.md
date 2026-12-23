@@ -22,6 +22,16 @@ Firmenfortschritt und die Wirtschaftswerte außerhalb des Einstiegs bleiben erha
   im Menü sichtbar. Geräte getrennter Gäste bleiben nicht beim nächsten Nutzer derselben Gast-ID
   hängen, sondern kehren auf einen freien Platz zurück. Ältere Spielstände werden weiter gelesen.
   Im Koop müssen alle denselben neuen Build verwenden (Protokoll 4).
+- **Neustart ohne Verlust:** Der Neustart nennt die bisherige Firma und sichert ihren Autosave vor
+  dem Wechsel. Unter „Spielstand laden → Vorherige Firma“ lässt sich die letzte Sicherheitskopie
+  wiederherstellen; auch dabei bleibt der aktuelle Autosave als weitere Kopie erhalten. Ältere
+  Kopien bleiben im Ordner `saves/previous-companies`, manuelle Slots werden nicht verändert.
+  Schlägt die Sicherung fehl, wird das Spiel nicht ersetzt.
+- **Hosting:** Verträge und gewonnene Ausschreibungen teilen sich dieselben Server. Beide
+  Terminal-Bereiche zeigen Online-Kapazität, die jeweiligen Reservierungen und freie Server.
+  Ein Angebot bindet erst nach Zuschlag Kapazität. Überbuchte alte Spielstände zeigen die
+  fehlenden Server an. Preise, stündliche Verfügbarkeit normaler Verträge und die
+  morgendliche Prüfung öffentlicher Hosting-Aufträge bleiben unverändert.
 - **Webstudio:** HTML/CSS bleibt frei bearbeitbar. Gesendete Änderungen gelten erst nach Bestätigung
   durch den Host als gespeichert; weitere lokale Änderungen bleiben erhalten. Bei einem Fehler
   wird nicht mit einer alten Version veröffentlicht. Ändert sich der Stand zwischen Prüfung und
@@ -38,7 +48,7 @@ Firmenfortschritt und die Wirtschaftswerte außerhalb des Einstiegs bleiben erha
 | Spätere Module | Je einen vollständigen Ablauf für Hosting-Vertrag, Webstudio, Software und Weltmarkt testen. Danach nur dort weitere Hilfen einbauen, wo Testspieler stecken bleiben. | Man versteht den ersten sinnvollen Schritt jedes Moduls, ohne ein Handbuch im Spiel zu lesen. |
 | Windows und Koop | Auf zwei Windows-PCs über getrennte Internetanschlüsse denselben Build starten. Code eingeben, gemeinsam ein Gerät bewegen/reparieren, Gast mit Gerät trennen, erneut verbinden und den Host-Spielstand neu laden. Zusätzlich Schreibfehler im Pausenmenü prüfen. | Beide Geräte zeigen denselben Zustand; Aufträge gehen beim Verbindungsabbruch nicht verloren. Speicherfehler lassen die Sitzung zur Wiederholung offen. Erst dann den Build als spielgetestet freigeben. |
 
-**Prüfstand:** 131 automatisierte C#-Tests bestanden. Core und Spielcode kompilieren gegen die
+**Prüfstand:** 135 automatisierte C#-Tests bestanden. Core und Spielcode kompilieren gegen die
 Unity-Bibliotheken des vorhandenen Windows-Builds. Unity-Editor, Windows-Spielstart und ein
 Relay-Spiel über zwei echte Internetanschlüsse wurden damit nicht geprüft.
 
@@ -56,5 +66,15 @@ der Entwurf aber exportierbar ist. Eine erfolgreiche Website darf nur einmal bez
 Vor einem Windows-Test mit vorhandenen Spielständen das Spiel schließen und den Ordner
 `%USERPROFILE%\AppData\LocalLow\NEXUS IT\NEXUS IT\saves` separat sichern.
 Auch ein Testbuild in einem anderen Ordner verwendet denselben Autosave.
+
+Zusätzliche Spieltests: Firma A speichern, Firma B im Hauptmenü starten, zwei normale Autosaves
+abwarten und „Vorherige Firma“ laden. Firma A muss zurückkommen, Firma B als letzte Sicherung
+erhalten sein. Auf einem **isolierten Testprofil** die Archive-Erstellung durch eine Datei namens
+`previous-companies` im Saves-Ordner blockieren und prüfen, dass ein Neustart mit Meldung
+abgelehnt wird. Manuelle Spielstände vergleichen.
+Für Hosting: drei Online-Server, laufender öffentlicher Auftrag für zwei Server, anschließend
+normalen Vertrag für zwei Server ablehnen und Vertrag für einen Server annehmen. An beiden
+Stellen muss ein freier Server vor dem Abschluss und null danach angezeigt werden. Umgekehrte
+Reihenfolge, Auszahlung am nächsten Morgen und physischer Netzwerkausfall gesondert prüfen.
 
 Der vorhandene Windows-Download ist noch der alte Build. Er enthält diese Änderungen nicht.

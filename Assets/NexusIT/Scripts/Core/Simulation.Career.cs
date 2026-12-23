@@ -91,6 +91,21 @@ namespace NexusIT.Core
             get { int n = 0; foreach (var k in State.contracts) n += k.servers; return n; }
         }
 
+        // Open bids do not reserve capacity. Once awarded, a tender shares the same
+        // physical servers as ordinary contracts; exclude itself when checking delivery.
+        public int MarketReservedServers => MarketServersExcept(null);
+        int MarketServersExcept(TenderState except)
+        {
+            int n = 0;
+            foreach (var t in State.market.tenders)
+                if (t != except && t.kind == TenderKind.Hosting && t.status == TenderStatus.Running) n += t.need;
+            return n;
+        }
+
+        public int FreeHostingServers => HostingCapacityExcept(null);
+        int HostingCapacityExcept(TenderState except)
+            => OnlineServerCount - ReservedServers - MarketServersExcept(except);
+
         void RefreshContractOffers()
         {
             State.contractOffers.Clear();
@@ -125,7 +140,7 @@ namespace NexusIT.Core
             HostingContract k = null;
             foreach (var x in State.contractOffers) if (x.id == id) k = x;
             if (k == null) return CommandResult.Fail("Dieses Angebot gibt es nicht mehr.");
-            int free = OnlineServerCount - ReservedServers;
+            int free = FreeHostingServers;
             if (free < k.servers)
                 return CommandResult.Fail($"Zu wenig freie Server online: {k.servers} nötig, {Math.Max(0, free)} frei.");
             State.contractOffers.Remove(k);

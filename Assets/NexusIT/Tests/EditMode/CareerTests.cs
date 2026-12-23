@@ -164,6 +164,95 @@ namespace NexusIT.Tests
             Assert.AreEqual(xp, sim.State.company.xp, "no bonus XP with a 12 h outage");
         }
 
+        static void NextMorning(Simulation sim)
+        {
+            long day = 24 * 60;
+            long target = (sim.State.minute / day + 1) * day + Balance.DayStartHour * 60;
+            if (target - sim.State.minute > day) target -= day;
+            sim.AdvanceMinutes((int)(target - sim.State.minute));
+        }
+
+        static Simulation HostingMarket()
+        {
+            var sim = AnnexWithServers(3);
+            Buy(sim, Perks.EfficientPsus);
+            Buy(sim, Perks.HostingContracts);
+            sim.State.company.level = 15;
+            sim.State.company.reputation = 100;
+            NextMorning(sim);
+            Assert.IsTrue(sim.MarketOpen);
+            sim.State.market.tenders.Clear();
+            return sim;
+        }
+
+        static TenderState HostingTender(Simulation sim, int need)
+        {
+            var t = new TenderState
+            {
+                id = sim.State.nextId++, buyer = "Testbehörde", kind = TenderKind.Hosting,
+                need = need, days = 2, payPerDayCents = 300_00, bonusCents = 100_00,
+                closesDay = sim.State.Day + 1, status = TenderStatus.Open
+            };
+            sim.State.market.tenders.Add(t);
+            return t;
+        }
+
+        [Test]
+        public void HostingTender_ReservesOnlyOnAward_AndSharesCapacityWithContracts()
+        {
+            var sim = HostingMarket();
+            var t = HostingTender(sim, 2);
+            Assert.IsTrue(sim.Execute(Command.BidTender(t.id, 0)).ok);
+            Assert.AreEqual(3, sim.FreeHostingServers, "bid does not reserve");
+            NextMorning(sim);
+            Assert.AreEqual(TenderStatus.Running, t.status);
+            Assert.AreEqual(2, sim.MarketReservedServers);
+            Assert.AreEqual(1, sim.FreeHostingServers);
+            var offer = sim.State.contractOffers.First();
+            offer.servers = 2;
+            offer.days = 3;
+            Assert.IsFalse(sim.Execute(Command.AcceptContract(offer.id)).ok);
+            Assert.Contains(offer, sim.State.contractOffers);
+            offer.servers = 1;
+            Assert.IsTrue(sim.Execute(Command.AcceptContract(offer.id)).ok);
+            Assert.AreEqual(0, sim.FreeHostingServers);
+            Assert.IsTrue(sim.TenderRequirementMet(t), "delivery must not count itself twice");
+            NextMorning(sim);
+            Assert.AreEqual(0, t.missedDays);
+            Assert.IsTrue(sim.State.log.Any(l => l.text.Contains("Ausschreibung Testbehörde")));
+            Assert.IsTrue(sim.State.log.Any(l => l.text.Contains($"Hosting-Vertrag {offer.customer}") && l.text.Contains("24/24 h")));
+            NextMorning(sim);
+            Assert.AreEqual(TenderStatus.Done, t.status);
+            Assert.AreEqual(2, sim.FreeHostingServers, "completed tender releases reservation");
+        }
+
+        [Test]
+        public void HostingContract_BlocksOversizedBidAndAwardRechecksCapacity()
+        {
+            var sim = HostingMarket();
+            var t = HostingTender(sim, 2);
+            Assert.IsTrue(sim.Execute(Command.BidTender(t.id, 0)).ok);
+            var offer = sim.State.contractOffers.First();
+            offer.servers = 2;
+            offer.days = 4;
+            Assert.IsTrue(sim.Execute(Command.AcceptContract(offer.id)).ok);
+            Assert.AreEqual(1, sim.FreeHostingServers);
+            var second = HostingTender(sim, 2);
+            Assert.IsFalse(sim.Execute(Command.BidTender(second.id, 0)).ok);
+            NextMorning(sim);
+            Assert.AreEqual(TenderStatus.Lost, t.status, "award must recheck after ordinary commitment");
+            Assert.AreEqual(0, sim.MarketReservedServers);
+            var fits = HostingTender(sim, 1);
+            Assert.IsTrue(sim.Execute(Command.BidTender(fits.id, 0)).ok);
+            NextMorning(sim);
+            Assert.AreEqual(TenderStatus.Running, fits.status);
+            Assert.AreEqual(0, sim.FreeHostingServers);
+            Assert.IsTrue(sim.Execute(Command.DisconnectCable(Simulation.RouterDeviceId, 0)).ok);
+            Assert.AreEqual(-3, sim.FreeHostingServers, "real outage exposes shortfall");
+            NextMorning(sim);
+            Assert.AreEqual(1, fits.missedDays);
+        }
+
         [Test]
         public void OldSave_GetsEmptyCareerData()
         {

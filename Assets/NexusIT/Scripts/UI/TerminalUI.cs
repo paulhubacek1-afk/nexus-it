@@ -807,13 +807,22 @@ namespace NexusIT.Game
             }
         }
 
+        static string HostingCapacityText(Simulation sim)
+        {
+            int free = sim.FreeHostingServers;
+            return $"Server: {sim.OnlineServerCount} online · {sim.ReservedServers} vermietet · " +
+                   $"{sim.MarketReservedServers} für Ausschreibungen gebunden · {System.Math.Max(0, free)} frei" +
+                   (free < 0 ? $" · {Col($"FEHLEN: {-free}", Palette.Warning)}" : "") + ".";
+        }
+
         void BuildContracts(Simulation sim)
         {
             var s = sim.State;
             if (!sim.HasPerk(Perks.HostingContracts)) return;
             Section("Hosting-Verträge");
-            int free = sim.OnlineServerCount - sim.ReservedServers;
-            Note($"Server online: {sim.OnlineServerCount}, davon vermietet: {sim.ReservedServers}. Bezahlt wird jeden Morgen nach Verfügbarkeit; " +
+            int free = sim.FreeHostingServers;
+            Note(HostingCapacityText(sim));
+            Note("Bezahlt wird jeden Morgen nach Verfügbarkeit; " +
                  "mehr als 2 Stunden Ausfall am Tag kosten Ruf. Wer bis zum Ende 95 % schafft, bekommt XP und Ruf.");
             foreach (var k in s.contracts)
             {

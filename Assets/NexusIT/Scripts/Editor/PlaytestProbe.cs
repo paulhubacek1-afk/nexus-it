@@ -18,7 +18,7 @@ namespace NexusIT.EditorTools
 
         public static string Start(string company)
         {
-            GameRoot.Instance.NewGame(company);
+            if (!GameRoot.Instance.NewGame(company, out var error)) return error;
             return Summary();
         }
 

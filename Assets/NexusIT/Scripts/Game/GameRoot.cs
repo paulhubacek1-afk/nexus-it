@@ -130,15 +130,18 @@ namespace NexusIT.Game
 
         // ------------------------------------------------------------------ session
 
-        public void NewGame(string companyName)
+        public bool NewGame(string companyName, out string error)
         {
+            int seed = Environment.TickCount & 0x7FFFFFFF;
+            var next = Simulation.NewGame(Content, seed, companyName);
+            // Do not change the live session until the old save is archived and the new save is committed.
+            if (!SaveSystem.SaveNewCompany(next.State, out error)) return false;
             if (IsClient) LeaveOnline(null, toTitle: false);
             StopHosting();
             LastNetMessage = null;
-            int seed = Environment.TickCount & 0x7FFFFFFF;
-            UseSim(Simulation.NewGame(Content, seed, companyName));
+            UseSim(next);
             SetShell(ShellState.Playing);
-            Autosave();
+            return true;
         }
 
         public bool LoadGame(int slot, out string error)
@@ -155,6 +158,13 @@ namespace NexusIT.Game
             {
                 error = "Spielstand konnte nicht übernommen werden: " + e.Message;
                 return false;
+            }
+            // Restoring an archived company is reversible: preserve the current autosave
+            // as well, including current progress if we are restoring from the pause screen.
+            if (slot == SaveSystem.PreviousCompanySlot)
+            {
+                if (Shell == ShellState.Paused && !TryAutosave(out error)) return false;
+                if (!SaveSystem.SaveNewCompany(loaded.State, out error)) return false;
             }
             if (IsClient) LeaveOnline(null, toTitle: false);
             LastNetMessage = null;

@@ -69,6 +69,7 @@ namespace NexusIT.Game
             Section("Ausschreibungen");
             Note("Öffentliche Aufträge: Gib ein Angebot ab, solange die Voraussetzung erfüllt ist. Am Stichtag gewinnt die beste Mischung aus Preis und Ruf – " +
                  $"<b>Günstig</b> (85 % des Preises) gewinnt öfter, <b>Premium</b> (115 %) bringt mehr. Danach muss jeden Tag geliefert werden; nach {Balance.TenderMissedDaysCancel} Fehltagen wird gekündigt.");
+            Note(HostingCapacityText(sim) + " Angebote reservieren noch keine Server; erst der Zuschlag bindet Kapazität.");
             int shown = 0;
             foreach (var t in mk.tenders)
             {
