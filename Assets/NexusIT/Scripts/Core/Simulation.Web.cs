@@ -27,21 +27,29 @@ namespace NexusIT.Core
             return n;
         }
 
-        void WebMorning()
+        void ExpireWebJobs()
         {
-            if (!WebUnlocked) return;
             var s = State;
             for (int i = WB.jobs.Count - 1; i >= 0; i--)
             {
-                var j = WB.jobs[i];
-                if (j.status == WebJobStatus.Offered && s.minute >= j.offeredUntilMinute) { WB.jobs.RemoveAt(i); continue; }
-                if (j.status == WebJobStatus.Active && s.minute >= j.deadlineMinute)
+                var job = WB.jobs[i];
+                if (job.status == WebJobStatus.Offered && s.minute >= job.offeredUntilMinute)
                 {
-                    j.status = WebJobStatus.Failed;
+                    WB.jobs.RemoveAt(i);
+                    Emit(SimEventType.WebStudio, job.id, 0, null, Tone.Neutral);
+                }
+                else if (job.status == WebJobStatus.Active && s.minute >= job.deadlineMinute)
+                {
+                    job.status = WebJobStatus.Failed;
                     AddReputation(-Balance.WebLateReputation);
-                    Emit(SimEventType.WebStudio, j.id, 0, $"{j.customer}: Abgabetermin verpasst. Der Auftrag ist weg, der Ruf leidet.", Tone.Bad);
+                    Emit(SimEventType.WebStudio, job.id, 0, $"{job.customer}: Abgabetermin verpasst. Dein Entwurf bleibt exportierbar.", Tone.Bad);
                 }
             }
+        }
+
+        void WebMorning()
+        {
+            if (!WebUnlocked) return;
             // Keep the list short: the newest finished projects stay as a portfolio.
             int finished = 0;
             for (int i = WB.jobs.Count - 1; i >= 0; i--)
@@ -113,7 +121,7 @@ namespace NexusIT.Core
         {
             if (!WebUnlocked) return CommandResult.Fail($"Webaufträge gibt es ab Level {Balance.WebUnlockLevel}.");
             var j = WebJob(id);
-            if (j == null || j.status != WebJobStatus.Offered) return CommandResult.Fail("Diese Anfrage gibt es nicht mehr.");
+            if (j == null || j.status != WebJobStatus.Offered || State.minute >= j.offeredUntilMinute) return CommandResult.Fail("Diese Anfrage gibt es nicht mehr.");
             if (CountWebJobs(WebJobStatus.Active) >= Balance.WebMaxActive) return CommandResult.Fail($"Höchstens {Balance.WebMaxActive} Websites gleichzeitig.");
             j.status = WebJobStatus.Active;
             j.deadlineMinute = State.minute + Balance.WebDeadlineDays * 24 * 60;
@@ -128,7 +136,7 @@ namespace NexusIT.Core
         {
             fail = default;
             var j = WebJob(id);
-            if (j == null || j.status != WebJobStatus.Active) { fail = CommandResult.Fail("Kein laufender Website-Auftrag."); return null; }
+            if (j == null || j.status != WebJobStatus.Active || State.minute >= j.deadlineMinute) { fail = CommandResult.Fail("Kein laufender Website-Auftrag."); return null; }
             return j;
         }
 
@@ -163,10 +171,12 @@ namespace NexusIT.Core
             return CommandResult.Ok($"{f.name} gelöscht.");
         }
 
-        CommandResult PublishWebJob(int id)
+        CommandResult PublishWebJob(int id, string expectedFiles)
         {
             var j = ActiveWebJob(id, out var fail);
             if (j == null) return fail;
+            if (!string.IsNullOrEmpty(expectedFiles) && WebFiles.Fingerprint(j.files) != expectedFiles)
+                return CommandResult.Fail("Die Website hat sich inzwischen geändert. Prüfe den aktuellen Entwurf und veröffentliche erneut.");
             var check = WebCatalog.Check(j);
             j.score = check.score;
             if (check.score < Balance.WebMinScore)

@@ -808,6 +808,33 @@ namespace NexusIT.Core
         public const int MaxFiles = 6;
         public const int MaxChars = 12000;
 
+        /// <summary>A deterministic snapshot identifier; a submission may not silently publish someone else's newer edit.</summary>
+        public static string Fingerprint(IEnumerable<WebFile> files)
+        {
+            var ordered = new List<WebFile>(files);
+            ordered.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+            using (var stream = new System.IO.MemoryStream())
+            using (var writer = new System.IO.BinaryWriter(stream, Encoding.UTF8, true))
+            using (var hash = System.Security.Cryptography.SHA256.Create())
+            {
+                foreach (var f in ordered)
+                {
+                    writer.Write(f.name ?? "");
+                    writer.Write(f.content ?? "");
+                }
+                writer.Flush();
+                return Convert.ToBase64String(hash.ComputeHash(stream.ToArray()));
+            }
+        }
+
+        /// <summary>A host acknowledgment must match both the sent content and the current local buffer.</summary>
+        public static bool EditConfirmed(bool accepted, IReadOnlyList<WebFile> files, string name, string sent, string local, bool delete = false)
+        {
+            if (!accepted || sent != local) return false;
+            var file = Find(files, name);
+            return delete ? file == null : file != null && (file.content ?? "") == sent;
+        }
+
         public static WebFile Find(IReadOnlyList<WebFile> files, string name)
         {
             if (files == null || string.IsNullOrEmpty(name)) return null;

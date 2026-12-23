@@ -21,7 +21,12 @@ Firmenfortschritt und die Wirtschaftswerte außerhalb des Einstiegs bleiben erha
 - **Speichern und Koop:** Ein fehlgeschlagenes Autosave schließt das laufende Spiel nicht. Fehler sind
   im Menü sichtbar. Geräte getrennter Gäste bleiben nicht beim nächsten Nutzer derselben Gast-ID
   hängen, sondern kehren auf einen freien Platz zurück. Ältere Spielstände werden weiter gelesen.
-  Im Koop müssen alle denselben neuen Build verwenden (Protokoll 3).
+  Im Koop müssen alle denselben neuen Build verwenden (Protokoll 4).
+- **Webstudio:** HTML/CSS bleibt frei bearbeitbar. Gesendete Änderungen gelten erst nach Bestätigung
+  durch den Host als gespeichert; weitere lokale Änderungen bleiben erhalten. Bei einem Fehler
+  wird nicht mit einer alten Version veröffentlicht. Ändert sich der Stand zwischen Prüfung und
+  Abgabe, lehnt der Host die Abgabe ab. Fristen gelten minutengenau; nach Ablauf bleibt der
+  Entwurf lesbar und als separates lokales Projekt exportierbar, aber ohne weitere Auszahlung.
 
 ## Nächste Schritte für den vollständigen Spieltest
 
@@ -33,13 +38,20 @@ Firmenfortschritt und die Wirtschaftswerte außerhalb des Einstiegs bleiben erha
 | Spätere Module | Je einen vollständigen Ablauf für Hosting-Vertrag, Webstudio, Software und Weltmarkt testen. Danach nur dort weitere Hilfen einbauen, wo Testspieler stecken bleiben. | Man versteht den ersten sinnvollen Schritt jedes Moduls, ohne ein Handbuch im Spiel zu lesen. |
 | Windows und Koop | Auf zwei Windows-PCs über getrennte Internetanschlüsse denselben Build starten. Code eingeben, gemeinsam ein Gerät bewegen/reparieren, Gast mit Gerät trennen, erneut verbinden und den Host-Spielstand neu laden. Zusätzlich Schreibfehler im Pausenmenü prüfen. | Beide Geräte zeigen denselben Zustand; Aufträge gehen beim Verbindungsabbruch nicht verloren. Speicherfehler lassen die Sitzung zur Wiederholung offen. Erst dann den Build als spielgetestet freigeben. |
 
-**Prüfstand:** 129 automatisierte C#-Tests bestanden. Core und Spielcode kompilieren gegen die
+**Prüfstand:** 131 automatisierte C#-Tests bestanden. Core und Spielcode kompilieren gegen die
 Unity-Bibliotheken des vorhandenen Windows-Builds. Unity-Editor, Windows-Spielstart und ein
 Relay-Spiel über zwei echte Internetanschlüsse wurden damit nicht geprüft.
 
 Für den Controller-Test: Terminal öffnen (der erste Auftrag darf dadurch noch nicht angenommen werden),
 nach Loslassen mit der UI navigieren, den Einstiegsauftrag auswählen und prüfen, dass ein Listen-Refresh
 den Fokus nicht auf ein anderes Angebot verschiebt.
+
+Für den Webstudio-Test mit einem Level-3-Spielstand: einen Auftrag annehmen, HTML/CSS ändern,
+speichern, schließen und wieder öffnen. Im Koop während einer ausstehenden Speicherbestätigung
+weiter tippen, dann Speichern ablehnen oder die Verbindung trennen: der Entwurf muss erhalten
+bleiben. Veröffentlichung erst nach Bestätigung; bei Konflikt erneut prüfen. Separat einen Auftrag
+mittags annehmen, bis zur exakten Frist spielen und kontrollieren, dass kein weiterer Erlös möglich,
+der Entwurf aber exportierbar ist. Eine erfolgreiche Website darf nur einmal bezahlt werden.
 
 Vor einem Windows-Test mit vorhandenen Spielständen das Spiel schließen und den Ordner
 `%USERPROFILE%\AppData\LocalLow\NEXUS IT\NEXUS IT\saves` separat sichern.

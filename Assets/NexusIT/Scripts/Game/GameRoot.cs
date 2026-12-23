@@ -241,8 +241,13 @@ namespace NexusIT.Game
         /// Single entry point for player actions. Offline and on the host it runs on the local Simulation
         /// (the host also streams it to the clients); a client only sends it and the host decides.
         /// </summary>
-        public CommandResult Execute(Command cmd, bool quietSuccess = false)
+        public event Action<int, CommandResult> ClientCommandFinished;
+
+        public CommandResult Execute(Command cmd, bool quietSuccess = false) => Execute(cmd, out _, quietSuccess);
+
+        public CommandResult Execute(Command cmd, out int sentSequence, bool quietSuccess = false)
         {
+            sentSequence = -1;
             if (Sim == null || Shell != ShellState.Playing) return CommandResult.Fail("Kein laufendes Spiel.");
             cmd.playerId = LocalPlayerId;
             if (IsClient)
@@ -250,6 +255,7 @@ namespace NexusIT.Game
                 // The host decides. The answer comes back with OwnCommandApplied; until then this is "sent".
                 int seq = Client.SendCommand(cmd);
                 if (seq < 0) return CommandResult.Fail("Keine Verbindung zum Host.");
+                sentSequence = seq;
                 if (!quietSuccess) _loudSeqs.Add(seq);
                 return CommandResult.Ok();
             }
@@ -320,7 +326,13 @@ namespace NexusIT.Game
             Client = new NetClient(Content, NetSerializer.Read, playerName, BuildId);
             Client.SimReplaced += OnClientSim;
             Client.OwnCommandApplied += OnOwnCommand;
-            Client.CommandRefused += (seq, reason) => { _loudSeqs.Remove(seq); Sfx.Play(SfxId.Error, 0.6f); Feedback?.Invoke(reason, Tone.Bad); };
+            Client.CommandRefused += (seq, reason) =>
+            {
+                _loudSeqs.Remove(seq);
+                Sfx.Play(SfxId.Error, 0.6f);
+                Feedback?.Invoke(reason, Tone.Bad);
+                ClientCommandFinished?.Invoke(seq, CommandResult.Fail(reason));
+            };
             Client.PlayersChanged += () => NetChanged?.Invoke();
             Mode = NetMode.Client;
             if (relay) Client.Connect(RelayOnline.Join(address));
@@ -364,6 +376,7 @@ namespace NexusIT.Game
         void OnOwnCommand(int seq, Command cmd, CommandResult r)
         {
             bool loud = _loudSeqs.Remove(seq);
+            ClientCommandFinished?.Invoke(seq, r);
             if (!r.ok)
             {
                 Sfx.Play(SfxId.Error, 0.6f);

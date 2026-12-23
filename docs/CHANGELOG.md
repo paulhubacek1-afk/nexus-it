@@ -8,8 +8,11 @@
   Ersatzteile sind nach Kompatibilität gefiltert; Halteinteraktionen brechen beim Zielwechsel ab.
 - Menü zeigt Speicherfehler, ohne das laufende Spiel beim fehlgeschlagenen Autosave zu schließen.
   Beim Trennen zurückgelassene Geräte bekommen keinen neuen Gast als Besitzer.
-- Koop: Protokoll 3. Der vorhandene Windows-Download enthält noch den vorherigen Stand.
+- Koop: Protokoll 4. Der vorhandene Windows-Download enthält noch den vorherigen Stand.
   Offene Tests stehen unter [Überarbeitung](UEBERARBEITUNG.md).
+- Webstudio: Änderungen erst nach bestätigtem Host-Befehl als gespeichert markieren, ältere
+  Entwürfe nicht unbemerkt veröffentlichen, lokale Sicherung bei fehlgeschlagenem Speichern oder
+  Fristablauf. Abgaben enden minutengenau; abgeschlossene Entwürfe sind weiter exportierbar.
 
 ## Phase 12.1 – Beitritts-Code über Unity Relay (2026-12-21)
 

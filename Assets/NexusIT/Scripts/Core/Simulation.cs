@@ -176,6 +176,7 @@ namespace NexusIT.Core
             if (morning) ContractsMorning();
             if (morning) SoftwareMorning();
             if (morning) MarketMorning();
+            ExpireWebJobs();
             if (morning) WebMorning();
             if (s.minute % 60 == 0) ResearchHour();
             if (s.minute >= s.company.nextRentMinute) DueRent();
@@ -204,7 +205,7 @@ namespace NexusIT.Core
                 case CommandType.AcceptWebJob: return AcceptWebJob(cmd.target);
                 case CommandType.SaveWebFile: return SaveWebFile(cmd.target, cmd.defId, cmd.text);
                 case CommandType.DeleteWebFile: return DeleteWebFile(cmd.target, cmd.defId);
-                case CommandType.PublishWebJob: return PublishWebJob(cmd.target);
+                case CommandType.PublishWebJob: return PublishWebJob(cmd.target, cmd.text);
                 case CommandType.SellScrap: return SellScrap();
                 case CommandType.PayDebt: return PayDebt();
                 case CommandType.UpgradeGarage: return UpgradeGarage();

@@ -225,12 +225,58 @@ namespace NexusIT.Tests
         public void MissedDeadlineFailsTheJob()
         {
             var sim = Studio();
+            sim.AdvanceMinutes(4 * 60); // accept at noon, not the morning expiration check
             var job = Accepted(sim);
             int rep = sim.State.company.reputation;
-            sim.AdvanceMinutes((Balance.WebDeadlineDays + 1) * 24 * 60);
+            int until = (int)(job.deadlineMinute - sim.State.minute);
+            sim.AdvanceMinutes(until - 1);
+            Assert.AreEqual(WebJobStatus.Active, job.status);
+            Assert.IsTrue(sim.Execute(Command.SaveWebFile(job.id, "index.html", "letzter Entwurf")).ok);
+            sim.AdvanceMinutes(1);
             Assert.AreEqual(WebJobStatus.Failed, job.status);
-            Assert.Less(sim.State.company.reputation, rep);
+            Assert.AreEqual(rep - Balance.WebLateReputation, sim.State.company.reputation);
+            Assert.IsFalse(sim.Execute(Command.SaveWebFile(job.id, "index.html", "zu spät")).ok);
             Assert.IsFalse(sim.Execute(Command.PublishWebJob(job.id)).ok);
+            Assert.AreEqual("letzter Entwurf", WebFiles.Find(job.files, "index.html").content);
+            sim.AdvanceMinutes(1);
+            Assert.AreEqual(rep - Balance.WebLateReputation, sim.State.company.reputation, "only one late penalty");
+            Assert.IsFalse(sim.Execute(Command.PublishWebJob(job.id)).ok);
+        }
+
+        [Test]
+        public void PublishRequiresTheReviewedFileSnapshotAndPaysOnce()
+        {
+            var sim = Studio();
+            var job = Accepted(sim);
+            var (index, kontakt, css) = Solution(job);
+            Assert.IsTrue(sim.Execute(Command.SaveWebFile(job.id, "index.html", index)).ok);
+            Assert.IsTrue(sim.Execute(Command.SaveWebFile(job.id, "kontakt.html", kontakt)).ok);
+            Assert.IsTrue(sim.Execute(Command.SaveWebFile(job.id, "style.css", css)).ok);
+            string reviewed = WebFiles.Fingerprint(job.files);
+            Assert.AreEqual(reviewed, WebFiles.Fingerprint(job.files.AsEnumerable().Reverse()));
+            Assert.IsTrue(sim.Execute(Command.SaveWebFile(job.id, "style.css", css + "\n/* neue Änderung */")).ok);
+            long before = sim.State.company.moneyCents;
+            Assert.IsFalse(sim.Execute(Command.PublishWebJob(job.id, reviewed)).ok);
+            Assert.AreEqual(WebJobStatus.Active, job.status);
+            Assert.AreEqual(before, sim.State.company.moneyCents);
+            Assert.IsTrue(sim.Execute(Command.PublishWebJob(job.id, WebFiles.Fingerprint(job.files))).ok);
+            Assert.AreEqual(WebJobStatus.Done, job.status);
+            Assert.IsFalse(sim.Execute(Command.PublishWebJob(job.id)).ok);
+            Assert.AreEqual(before + job.paidCents, sim.State.company.moneyCents);
+        }
+
+        [Test]
+        public void GuestAcknowledgmentDoesNotDiscardNewerOrRejectedEdits()
+        {
+            var host = Files(("index.html", "version 1"));
+            Assert.IsFalse(WebFiles.EditConfirmed(false, host, "index.html", "version 1", "version 1"));
+            Assert.IsFalse(WebFiles.EditConfirmed(true, host, "index.html", "version 1", "version 2"));
+            Assert.IsFalse(WebFiles.EditConfirmed(true, host, "index.html", "version 2", "version 2"));
+            Assert.IsTrue(WebFiles.EditConfirmed(true, host, "index.html", "version 1", "version 1"));
+            Assert.IsFalse(WebFiles.EditConfirmed(true, host, "index.html", "version 1", "version 1", delete: true));
+            host.Clear();
+            Assert.IsTrue(WebFiles.EditConfirmed(true, host, "index.html", "version 1", "version 1", delete: true));
+            Assert.IsFalse(WebFiles.EditConfirmed(true, host, "index.html", "version 1", "version 2", delete: true));
         }
 
         [Test]

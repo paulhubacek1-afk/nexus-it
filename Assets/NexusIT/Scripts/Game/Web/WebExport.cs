@@ -57,6 +57,60 @@ namespace NexusIT.Game
             }
         }
 
+        // Preserve an independent copy without deleting or overwriting another version of the website.
+        static string RecoveryPrefix(WebJob job, int seed) => Folder(job) + "-firma-" + seed + "-entwurf-";
+
+        public static string WriteRecovery(WebJob job, int seed, IEnumerable<WebFile> files, out string error)
+        {
+            error = null;
+            try
+            {
+                string dir = RecoveryPrefix(job, seed) + DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff") + "-" +
+                    Guid.NewGuid().ToString("N").Substring(0, 8);
+                Directory.CreateDirectory(dir);
+                foreach (var f in files)
+                {
+                    if (!WebFiles.ValidName(f.name)) continue;
+                    File.WriteAllText(Path.Combine(dir, f.name), f.content ?? "", new UTF8Encoding(false));
+                }
+                File.WriteAllText(Path.Combine(dir, ".complete"), "");
+                return dir;
+            }
+            catch (Exception e) { error = e.Message; return null; }
+        }
+
+        // Failed jobs can reopen the most recent complete local draft, even after a game restart.
+        public static List<WebFile> ReadLatestRecovery(WebJob job, int seed, out string directory)
+        {
+            directory = null;
+            try
+            {
+                string prefix = RecoveryPrefix(job, seed);
+                string parent = Path.GetDirectoryName(prefix);
+                if (!Directory.Exists(parent)) return null;
+                var folders = Directory.GetDirectories(parent, Path.GetFileName(prefix) + "*");
+                Array.Sort(folders, StringComparer.Ordinal);
+                for (int i = folders.Length - 1; i >= 0; i--)
+                {
+                    if (!File.Exists(Path.Combine(folders[i], ".complete"))) continue;
+                    var files = new List<WebFile>();
+                    foreach (var path in Directory.GetFiles(folders[i]))
+                    {
+                        string name = Path.GetFileName(path);
+                        if (!WebFiles.ValidName(name)) continue;
+                        string content = File.ReadAllText(path);
+                        if (content.Length > WebFiles.MaxChars) { files.Clear(); break; }
+                        files.Add(new WebFile { name = name, content = content });
+                    }
+                    if (files.Count > WebFiles.MaxFiles || WebFiles.Find(files, "index.html") == null) continue;
+                    directory = folders[i];
+                    return files;
+                }
+            }
+            catch (Exception) { } // saved game files remain available if a local folder is unreadable
+            return null;
+        }
+
         public static string FileUrl(string dir, string page) => new Uri(Path.Combine(dir, page)).AbsoluteUri;
     }
 }

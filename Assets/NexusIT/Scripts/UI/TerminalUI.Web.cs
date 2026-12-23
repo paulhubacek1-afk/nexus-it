@@ -27,7 +27,7 @@ namespace NexusIT.Game
                 var row = Row(78);
                 long left = j.deadlineMinute - s.minute;
                 var check = WebCatalog.Check(j);
-                Text(row, $"<b>{j.customer}</b>  {Col("IN ARBEIT", Palette.Accent)}\n<size=16>{Dim($"{check.met}/{j.reqs.Count} Wünsche erfüllt · {check.errors} Fehler · zuletzt gespeichert {check.score} % · Abgabe in {left / 1440} T {left % 1440 / 60} Std · {Money.Format(j.payCents)}")}</size>",
+                Text(row, $"<b>{j.customer}</b>  {Col("IN ARBEIT", Palette.Accent)}\n<size=16>{Dim($"{check.met}/{j.reqs.Count} Wünsche erfüllt · {check.errors} Fehler · zuletzt gespeichert {check.score} % · Abgabe in {left / 1440} T {left % 1440 / 60} Std {left % 60:00} Min · {Money.Format(j.payCents)}")}</size>",
                     19, Palette.Text, -1, 1);
                 int id = j.id;
                 UiKit.Button(row, "Im Webstudio öffnen", () => WebStudioUI.Instance?.Open(id), 280, 52, accent: true);
@@ -57,6 +57,8 @@ namespace NexusIT.Game
                 Text(row, j.status == WebJobStatus.Done
                     ? $"{j.customer}  {Dim($"· online · {j.score} % · {Money.Format(j.paidCents)}")}"
                     : $"{j.customer}  {Col("· Abgabe verpasst", Palette.Warning)}", 17, Palette.Text, -1, 1);
+                int id = j.id;
+                UiKit.Button(row, "Entwurf ansehen / exportieren", () => WebStudioUI.Instance?.Open(id), 280, 40);
             }
         }
     }

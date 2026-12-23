@@ -25,7 +25,20 @@ namespace NexusIT.Game
         TMP_InputField _input, _newFile;
         RectTransform _gutterRect, _textRect;
         Image _pageBg;
-        Button _deleteBtn;
+        Button _deleteBtn, _saveBtn, _publishBtn, _addBtn;
+        TextMeshProUGUI _saveStatus;
+        WebJob _loadedJob;
+        int _loadedSeed;
+        NetClient _pendingClient;
+        int _publishSequence = -1;
+        readonly Dictionary<int, PendingEdit> _pending = new Dictionary<int, PendingEdit>();
+        string _recoveryHash, _recoveryFolder;
+        float _nextRecoveryAt;
+        sealed class PendingEdit
+        {
+            public string name, content;
+            public bool delete;
+        }
 
         int _jobId = -1;
         readonly Dictionary<string, string> _buffers = new Dictionary<string, string>();
@@ -43,11 +56,58 @@ namespace NexusIT.Game
             _canvas.gameObject.SetActive(false);
         }
 
-        void OnEnable() { if (GameRoot.Instance != null) GameRoot.Instance.SimEvent += OnSim; }
-        void OnDisable() { if (GameRoot.Instance != null) GameRoot.Instance.SimEvent -= OnSim; }
+        void OnEnable()
+        {
+            if (GameRoot.Instance == null) return;
+            GameRoot.Instance.SimEvent += OnSim;
+            GameRoot.Instance.ClientCommandFinished += OnClientFinished;
+            GameRoot.Instance.NetChanged += CheckClient;
+        }
+
+        void OnDisable()
+        {
+            if (GameRoot.Instance == null) return;
+            GameRoot.Instance.SimEvent -= OnSim;
+            GameRoot.Instance.ClientCommandFinished -= OnClientFinished;
+            GameRoot.Instance.NetChanged -= CheckClient;
+        }
         void OnDestroy() { if (Instance == this) Instance = null; }
 
-        WebJob Job => GameRoot.Instance?.Sim?.WebJob(_jobId);
+        WebJob CurrentJob
+        {
+            get
+            {
+                var sim = GameRoot.Instance?.Sim;
+                var job = sim?.WebJob(_jobId);
+                return _loadedJob != null && job != null && sim.State.seed == _loadedSeed &&
+                    job.customer == _loadedJob.customer && job.deadlineMinute == _loadedJob.deadlineMinute ? job : null;
+            }
+        }
+
+        WebJob Job => CurrentJob ?? _loadedJob;
+        bool Editable => CurrentJob?.status == WebJobStatus.Active &&
+            GameRoot.Instance.Sim.State.minute < CurrentJob.deadlineMinute;
+        bool HasUnsaved => _dirty.Count > 0 || _pending.Count > 0;
+        bool PendingFile(string name) => _pending.Values.Any(p => p.name == name);
+        void Status(string text, bool error = false)
+        {
+            _saveStatus.text = text;
+            _saveStatus.color = error ? Palette.Warning : Palette.Text;
+        }
+
+        void CheckClient()
+        {
+            var client = GameRoot.Instance?.Client;
+            if (_pendingClient == client) return;
+            _pendingClient = client;
+            if (_pending.Count > 0 || _publishSequence >= 0)
+            {
+                _pending.Clear(); // dirty edits stay in the local buffers
+                _publishSequence = -1;
+                Status("Verbindung geändert. Nicht bestätigte Änderungen sind noch im Entwurf.", true);
+                if (HasUnsaved) BackupDraft();
+            }
+        }
 
         // ------------------------------------------------------------------ layout
 
@@ -98,9 +158,12 @@ namespace NexusIT.Game
             Place(_score.rectTransform, 24, 622, 360, 52);
             var actions = Place(UiKit.Rect(_win, "Actions"), 24, 680, 360, 230);
             UiKit.VList(actions, 10);
-            UiKit.Button(actions, "Speichern  (Strg+S)", Save, 360, 48);
+            _saveBtn = UiKit.Button(actions, "Speichern  (Strg+S)", () => SaveDraft(), 360, 48);
             UiKit.Button(actions, "Im Browser öffnen", OpenInBrowser, 360, 48);
-            UiKit.Button(actions, "Veröffentlichen", Publish, 360, 52, accent: true);
+            _publishBtn = UiKit.Button(actions, "Veröffentlichen", Publish, 360, 52, accent: true);
+            _saveStatus = UiKit.Label(_win, "SaveStatus", "", 15, Palette.Text, TextAlignmentOptions.Left);
+            _saveStatus.richText = false;
+            Place(_saveStatus.rectTransform, 24, 850, 360, 64);
             _folder = UiKit.Label(_win, "Folder", "", 13, Palette.TextDim);
             Place(_folder.rectTransform, 24, 916, 360, 60);
 
@@ -110,7 +173,8 @@ namespace NexusIT.Game
             var newRow = Place(UiKit.Rect(_win, "NewFile"), 404, 118, 740, 36);
             UiKit.HList(newRow, 8);
             _newFile = SmallInput(newRow, "neue-seite.html", 260);
-            SmallText(UiKit.Button(newRow, "+ Datei", AddFile, 120, 34));
+            _addBtn = UiKit.Button(newRow, "+ Datei", AddFile, 120, 34);
+            SmallText(_addBtn);
             _deleteBtn = UiKit.Button(newRow, "Datei löschen", DeleteFile, 170, 34);
             SmallText(_deleteBtn);
 
@@ -218,10 +282,22 @@ namespace NexusIT.Game
         {
             var root = GameRoot.Instance;
             var job = root?.Sim?.WebJob(jobId);
-            if (job == null || job.status != WebJobStatus.Active || root.Shell != ShellState.Playing) return;
+            if (job == null || job.status == WebJobStatus.Offered || root.Shell != ShellState.Playing) return;
+            CheckClient();
+            bool same = _loadedJob != null && CurrentJob == job;
+            if (!same && !LeaveDraft())
+            {
+                // A failed switch still leads back to the editor that owns the unsaved work.
+                if (TerminalUI.Instance != null && TerminalUI.Instance.IsOpen) TerminalUI.Instance.Close();
+                _canvas.gameObject.SetActive(true);
+                root.UiCapturesInput = true;
+                NexusInput.SetCursorFree(true);
+                return;
+            }
             if (TerminalUI.Instance != null && TerminalUI.Instance.IsOpen) TerminalUI.Instance.Close();
             _canvas.gameObject.SetActive(true); // activate first: TMP measures text only once its components are awake
-            if (_jobId != jobId || _buffers.Count == 0) LoadJob(job);
+            if (!same || _buffers.Count == 0) LoadJob(job);
+            else if (Editable) MergeAuthoritative();
             RebuildJobButtons();
             root.UiCapturesInput = true;
             NexusInput.SetCursorFree(true);
@@ -232,10 +308,16 @@ namespace NexusIT.Game
             _input.ActivateInputField();
         }
 
-        public void Close()
+        public void Close() => Close(false);
+
+        void Close(bool forced)
         {
             if (!IsOpen) return;
-            if (_dirty.Count > 0 && Job != null && Job.status == WebJobStatus.Active) Save(); // never lose typing
+            if (HasUnsaved)
+            {
+                if (Editable && GameRoot.Instance.Shell == ShellState.Playing) SaveDraft();
+                if (HasUnsaved && !BackupDraft() && !forced && GameRoot.Instance?.Shell == ShellState.Playing) return;
+            }
             _canvas.gameObject.SetActive(false);
             var root = GameRoot.Instance;
             if (root != null)
@@ -248,12 +330,64 @@ namespace NexusIT.Game
         void LoadJob(WebJob job)
         {
             _jobId = job.id;
+            _loadedJob = job;
+            _loadedSeed = GameRoot.Instance.Sim.State.seed;
             _buffers.Clear();
             _dirty.Clear();
+            _pending.Clear();
+            _publishSequence = -1;
+            _recoveryHash = _recoveryFolder = null;
+            _nextRecoveryAt = 0f;
+            Status(job.status == WebJobStatus.Active ? "Zum Speichern Strg+S." : "Abgeschlossen – nur ansehen oder exportieren.");
             foreach (var f in job.files) _buffers[f.name] = f.content ?? "";
+            if (job.status == WebJobStatus.Failed)
+            {
+                var recovered = WebExport.ReadLatestRecovery(job, _loadedSeed, out var dir);
+                if (recovered != null)
+                {
+                    _buffers.Clear();
+                    foreach (var f in recovered) _buffers[f.name] = f.content ?? "";
+                    _recoveryHash = WebFiles.Fingerprint(recovered);
+                    _recoveryFolder = dir;
+                    Status("Lokaler Entwurf wiederhergestellt – nur ansehen oder exportieren.");
+                }
+            }
             _previewPage = "index.html";
             SelectFile("index.html");
-            WebExport.Write(job, Files(), out _);
+        }
+
+        // Do not discard buffers when changing orders: wait for saves or keep a separate local recovery.
+        bool LeaveDraft()
+        {
+            if (_publishSequence >= 0)
+            {
+                Status("Warte auf die Bestätigung der Veröffentlichung.", true);
+                return false;
+            }
+            if (!HasUnsaved) return true;
+            if (Editable)
+            {
+                if (SaveDraft()) return true;
+                Status("Entwurf noch nicht bestätigt. Speichere erneut, bevor du den Auftrag wechselst.", true);
+                BackupDraft();
+                return false;
+            }
+            return BackupDraft();
+        }
+
+        bool BackupDraft()
+        {
+            var job = Job;
+            if (job == null || _buffers.Count == 0) return true;
+            var files = Files();
+            var hash = WebFiles.Fingerprint(files);
+            if (_recoveryHash == hash && _recoveryFolder != null && System.IO.Directory.Exists(_recoveryFolder)) return true;
+            var dir = WebExport.WriteRecovery(job, _loadedSeed, files, out var error);
+            if (dir == null) { Status("Lokale Sicherung fehlgeschlagen: " + error, true); return false; }
+            _recoveryHash = hash;
+            _recoveryFolder = dir;
+            _folder.text = "Entwurfssicherung: " + dir;
+            return true;
         }
 
         List<WebFile> Files()
@@ -290,14 +424,14 @@ namespace NexusIT.Game
                 var b = UiKit.Button(_tabs, (_dirty.Contains(name) ? "● " : "") + name, () => SelectFile(name), Mathf.Clamp(name.Length * 11 + 50, 110, 200), 40, accent: cur);
                 b.GetComponentInChildren<TextMeshProUGUI>().fontSize = 17;
             }
-            _deleteBtn.interactable = _file != "index.html";
+            _deleteBtn.interactable = Editable && _file != "index.html" && !PendingFile(_file);
         }
 
         // ------------------------------------------------------------------ editing
 
         void OnEdit(string value)
         {
-            if (_loading) return;
+            if (_loading || !Editable) return;
             _buffers[_file] = value;
             if (_dirty.Add(_file)) BuildTabs();
             UpdateHighlight();
@@ -320,22 +454,36 @@ namespace NexusIT.Game
             if (!IsOpen) return;
             var root = GameRoot.Instance;
             var job = Job;
-            if (root == null || root.Sim == null || root.Shell == ShellState.Title || root.Shell == ShellState.Ended || job == null || job.status != WebJobStatus.Active)
+            if (root == null || root.Sim == null || root.Shell == ShellState.Title || root.Shell == ShellState.Ended || CurrentJob == null)
             {
-                Close();
+                Close(true);
                 return;
+            }
+            CheckClient();
+            bool editable = Editable;
+            _input.readOnly = !editable;
+            _newFile.interactable = _addBtn.interactable = editable;
+            _saveBtn.interactable = editable;
+            _publishBtn.interactable = editable && _pending.Count == 0 && _publishSequence < 0;
+            _deleteBtn.interactable = editable && _file != "index.html" && !PendingFile(_file);
+            if (!editable && HasUnsaved && Time.unscaledTime >= _nextRecoveryAt && _recoveryHash != WebFiles.Fingerprint(Files()))
+            {
+                _nextRecoveryAt = Time.unscaledTime + 5f;
+                if (BackupDraft()) Status("Abgabe beendet – lokaler Entwurf gesichert. Nur noch Export möglich.", true);
             }
             if (NexusInput.Pause.WasPressedThisFrame()) { Close(); return; }
             var kb = Keyboard.current;
-            if (kb != null && (kb.ctrlKey.isPressed || kb.leftCommandKey.isPressed) && kb.sKey.wasPressedThisFrame) Save();
+            if (editable && kb != null && (kb.ctrlKey.isPressed || kb.leftCommandKey.isPressed) && kb.sKey.wasPressedThisFrame) SaveDraft();
 
             // Line numbers follow the editor's scroll position.
             _gutterRect.anchoredPosition = new Vector2(0, -10 + _textRect.anchoredPosition.y);
             if (_refreshAt > 0 && Time.unscaledTime >= _refreshAt) { _refreshAt = -1; Refresh(); }
 
             var s = root.Sim.State;
-            long left = job.deadlineMinute - s.minute;
-            _header.text = $"NEXUS WEBSTUDIO  ·  {job.customer}  ·  {Money.Format(job.payCents)}  ·  Abgabe in {left / 1440} T {left % 1440 / 60} Std" +
+            long left = System.Math.Max(0, job.deadlineMinute - s.minute);
+            string deadline = editable ? $"Abgabe in {left / 1440} T {left % 1440 / 60} Std {left % 60:00} Min" :
+                job.status == WebJobStatus.Done ? "Veröffentlicht" : "Abgabe beendet · Entwurf exportierbar";
+            _header.text = $"NEXUS WEBSTUDIO  ·  {job.customer}  ·  {Money.Format(job.payCents)}  ·  {deadline}" +
                            (root.Mode != NetMode.Offline ? "  ·  <size=16>Koop: zuletzt gespeichert gewinnt</size>" : "");
         }
 
@@ -353,20 +501,56 @@ namespace NexusIT.Game
         {
             if (e.type == SimEventType.WebStudio && e.amount == 1 && e.id == _pendingOpen) { _pendingOpen = -1; Open(e.id); return; }
             if (e.type != SimEventType.WebStudio || e.id != _jobId || !IsOpen) return;
-            if (e.amount == 2)
+            if (e.amount == 2) MergeAuthoritative();
+            if (e.amount == 0 || e.amount == 3)
             {
-                // A co-op partner saved: take over their version of every file we are not editing right now.
-                var job = Job;
-                if (job == null) return;
-                bool changed = false;
-                foreach (var f in job.files)
-                    if (!_dirty.Contains(f.name) && (!_buffers.TryGetValue(f.name, out var cur) || cur != f.content)) { _buffers[f.name] = f.content; changed = true; }
-                foreach (var name in _buffers.Keys.ToList())
-                    if (!_dirty.Contains(name) && WebFiles.Find(job.files, name) == null) { _buffers.Remove(name); changed = true; }
-                if (!changed) return;
+                if (HasUnsaved) BackupDraft();
+                RebuildJobButtons();
+            }
+        }
+
+        void MergeAuthoritative()
+        {
+            var job = CurrentJob;
+            if (job == null) return;
+            bool changed = false;
+            foreach (var f in job.files)
+                if (!_dirty.Contains(f.name) && !PendingFile(f.name) && (!_buffers.TryGetValue(f.name, out var cur) || cur != f.content))
+                { _buffers[f.name] = f.content ?? ""; changed = true; }
+            foreach (var name in _buffers.Keys.ToList())
+                if (!_dirty.Contains(name) && !PendingFile(name) && WebFiles.Find(job.files, name) == null)
+                { _buffers.Remove(name); changed = true; }
+            if (!changed) return;
+            if (!_buffers.ContainsKey(_file)) SelectFile("index.html");
+            else if (!_dirty.Contains(_file) && _input.text != _buffers[_file]) SelectFile(_file);
+            else { BuildTabs(); Refresh(); }
+        }
+
+        void OnClientFinished(int seq, CommandResult result)
+        {
+            if (_pendingClient != GameRoot.Instance.Client) return;
+            if (seq == _publishSequence)
+            {
+                _publishSequence = -1;
+                Status(result.ok ? "Veröffentlicht." : result.message, !result.ok);
+                if (result.ok) Sfx.Play(SfxId.Cash);
+                return;
+            }
+            if (!_pending.TryGetValue(seq, out var pending)) return;
+            _pending.Remove(seq);
+            if (CurrentJob != null && _buffers.TryGetValue(pending.name, out var local) &&
+                WebFiles.EditConfirmed(result.ok, CurrentJob.files, pending.name, pending.content, local, pending.delete))
+            {
+                if (pending.delete) _buffers.Remove(pending.name);
+                _dirty.Remove(pending.name);
+            }
+            if (result.ok)
+                Status(HasUnsaved ? "Weitere Änderungen warten auf Speichern." : "Vom Host im laufenden Spiel bestätigt.");
+            else Status("Host hat nicht gespeichert: " + result.message, true);
+            if (IsOpen)
+            {
                 if (!_buffers.ContainsKey(_file)) SelectFile("index.html");
-                else if (!_dirty.Contains(_file) && _input.text != _buffers[_file]) SelectFile(_file);
-                else { BuildTabs(); Refresh(); }
+                else { MergeAuthoritative(); BuildTabs(); Refresh(); }
             }
         }
 
@@ -413,7 +597,7 @@ namespace NexusIT.Game
             if (!_buffers.ContainsKey(_previewPage)) _previewPage = "index.html";
             var dir = WebExport.Folder(job);
             _address.text = $"<color={Palette.Rich(Palette.TextDim)}>Vorschau  ·</color>  {_previewPage}  <color={Palette.Rich(Palette.TextDim)}>({WebPage.Load(files, _previewPage).Title})</color>";
-            _folder.text = $"Echte Dateien: {dir}";
+            _folder.text = _recoveryFolder != null ? $"Entwurfssicherung: {_recoveryFolder}" : $"Echte Dateien: {dir}";
             var bg = WebPreview.Render(_page, files, _previewPage, OnPreviewLink);
             if (_pageBg != null) _pageBg.color = bg;
         }
@@ -447,45 +631,77 @@ namespace NexusIT.Game
 
         // ------------------------------------------------------------------ actions
 
-        void Save()
+        bool SaveDraft()
         {
-            var job = Job;
-            if (job == null) return;
+            var job = CurrentJob;
+            if (!Editable || job == null)
+            {
+                Status("Abgabe beendet. Der Entwurf kann nur exportiert werden.", true);
+                return false;
+            }
             var root = GameRoot.Instance;
+            CheckClient();
             bool allOk = true;
+            string failure = null;
             foreach (var name in _dirty.ToList())
             {
-                var r = root.Execute(Command.SaveWebFile(job.id, name, _buffers[name]), quietSuccess: true);
-                if (r.ok) _dirty.Remove(name); else allOk = false;
+                if (PendingFile(name)) continue;
+                string content = _buffers[name];
+                var r = root.Execute(Command.SaveWebFile(job.id, name, content), out int seq, quietSuccess: true);
+                if (!r.ok) { allOk = false; failure = r.message; }
+                else if (seq >= 0) _pending[seq] = new PendingEdit { name = name, content = content };
+                else if (WebFiles.Find(job.files, name)?.content == content) _dirty.Remove(name);
             }
             var dir = WebExport.Write(job, Files(), out var err);
-            if (dir == null) root.Notify("Dateien konnten nicht auf die Festplatte geschrieben werden: " + err, Tone.Bad);
-            else if (allOk) { Sfx.Play(SfxId.Confirm, 0.5f); root.Notify("Gespeichert.", Tone.Neutral); }
+            if (dir == null) Status("Lokaler Export fehlgeschlagen: " + err, true);
+            else if (!allOk) Status("Nur lokal exportiert: " + failure, true);
+            else if (HasUnsaved) Status("Lokal exportiert. Warte auf Bestätigung des Hosts.");
+            else
+            {
+                Sfx.Play(SfxId.Confirm, 0.5f);
+                Status("Im laufenden Spiel gespeichert; lokal exportiert.");
+            }
             BuildTabs();
+            return allOk && !HasUnsaved;
         }
 
         void OpenInBrowser()
         {
             var job = Job;
             if (job == null) return;
-            if (_dirty.Count > 0) Save();
-            var dir = WebExport.Write(job, Files(), out var err);
-            if (dir == null) { GameRoot.Instance.Notify("Export fehlgeschlagen: " + err, Tone.Bad); return; }
+            string dir;
+            if (!Editable || HasUnsaved)
+            {
+                if (!BackupDraft()) return;
+                dir = _recoveryFolder;
+            }
+            else
+            {
+                dir = WebExport.Write(job, Files(), out var err);
+                if (dir == null) { Status("Export fehlgeschlagen: " + err, true); return; }
+            }
             Application.OpenURL(WebExport.FileUrl(dir, _previewPage));
-            GameRoot.Instance.Notify($"{_previewPage} im Browser geöffnet.", Tone.Neutral);
+            Status("Lokaler Export geöffnet; keine Veröffentlichung.");
         }
 
         void Publish()
         {
-            var job = Job;
-            if (job == null) return;
-            if (_dirty.Count > 0) Save();
-            var r = GameRoot.Instance.Execute(Command.PublishWebJob(job.id));
-            if (r.ok && job.status == WebJobStatus.Done) Sfx.Play(SfxId.Cash);
+            var job = CurrentJob;
+            if (!Editable || job == null || _publishSequence >= 0) return;
+            if (HasUnsaved && !SaveDraft())
+            {
+                Status("Veröffentlichung wartet auf bestätigte Änderungen. Danach erneut klicken.", true);
+                return;
+            }
+            var r = GameRoot.Instance.Execute(Command.PublishWebJob(job.id, WebFiles.Fingerprint(Files())), out int seq);
+            if (!r.ok) Status(r.message, true);
+            else if (seq >= 0) { _publishSequence = seq; Status("Veröffentlichung angefragt …"); }
+            else { Status("Veröffentlicht."); Sfx.Play(SfxId.Cash); }
         }
 
         void AddFile()
         {
+            if (!Editable) return;
             string name = (_newFile.text ?? "").Trim().ToLowerInvariant();
             if (name.Length > 0 && !name.Contains('.')) name += ".html";
             if (!WebFiles.ValidName(name)) { GameRoot.Instance.Notify("Dateiname: nur a–z, 0–9, - und _, Endung .html oder .css.", Tone.Bad); Sfx.Play(SfxId.Error); return; }
@@ -500,13 +716,24 @@ namespace NexusIT.Game
 
         void DeleteFile()
         {
-            var job = Job;
-            if (job == null || _file == "index.html") return;
+            var job = CurrentJob;
+            if (!Editable || job == null || _file == "index.html" || PendingFile(_file)) return;
             string name = _file;
-            if (WebFiles.Find(job.files, name) != null && !GameRoot.Instance.Execute(Command.DeleteWebFile(job.id, name)).ok) return;
+            string content = _buffers[name];
+            if (WebFiles.Find(job.files, name) != null)
+            {
+                CheckClient();
+                var result = GameRoot.Instance.Execute(Command.DeleteWebFile(job.id, name), out int seq);
+                if (!result.ok) { Status(result.message, true); return; }
+                if (seq >= 0)
+                {
+                    _pending[seq] = new PendingEdit { name = name, content = content, delete = true };
+                    Status("Warte auf Bestätigung der Löschung.");
+                    return;
+                }
+            }
             _buffers.Remove(name);
             _dirty.Remove(name);
-            WebExport.Write(job, Files(), out _);
             SelectFile("index.html");
         }
 
@@ -522,7 +749,7 @@ namespace NexusIT.Game
             {
                 if (j.status != WebJobStatus.Active) continue;
                 int id = j.id;
-                var b = UiKit.Button(_jobRow, j.customer, () => { if (_dirty.Count > 0) Save(); LoadJob(sim.WebJob(id)); Refresh(); RebuildJobButtons(); }, 260, 44, accent: id == _jobId);
+                var b = UiKit.Button(_jobRow, j.customer, () => Open(id), 260, 44, accent: id == _jobId);
                 b.GetComponentInChildren<TextMeshProUGUI>().fontSize = 17;
             }
         }

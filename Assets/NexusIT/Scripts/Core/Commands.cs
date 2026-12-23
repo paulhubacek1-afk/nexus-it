@@ -122,7 +122,7 @@ namespace NexusIT.Core
         public static Command AcceptWebJob(int jobId) => new Command { type = CommandType.AcceptWebJob, target = jobId };
         public static Command SaveWebFile(int jobId, string file, string content) => new Command { type = CommandType.SaveWebFile, target = jobId, defId = file, text = content };
         public static Command DeleteWebFile(int jobId, string file) => new Command { type = CommandType.DeleteWebFile, target = jobId, defId = file };
-        public static Command PublishWebJob(int jobId) => new Command { type = CommandType.PublishWebJob, target = jobId };
+        public static Command PublishWebJob(int jobId, string expectedFiles = null) => new Command { type = CommandType.PublishWebJob, target = jobId, text = expectedFiles };
         public static Command ReleaseCarried(int playerId) => new Command { type = CommandType.ReleaseCarried, target = playerId };
         public static Command BuyDronePad() => new Command { type = CommandType.BuyDronePad };
         public static Command Promote(int employeeId) => new Command { type = CommandType.PromoteEmployee, target = employeeId };
